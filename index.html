@@ -406,7 +406,7 @@ function profileSVG(segs,o={}){
   const ls=raw.map(s=>({...s,len:Math.min(+s.len,cap)})),side=sideOf(ls,o.ext);
   let g,bd,ib=null,s=1,ox=0,oy=0,tt=T;
   /* one board thickness on every sketch: a fixed share of the picture, never thinner than true scale, and thin enough for the tightest radius or shortest side */
-  const TH=o.th||(lab?w*.045:w*.065),e2=o.ext!==false,lim=Math.min(...ls.map(x=>x.arc?+x.len*.8:+x.len*.5));
+  const TH=o.th||(lab?w*.028:w*.042),e2=o.ext!==false,lim=Math.min(...ls.map(x=>x.arc?+x.len*.8:+x.len*.5));
   let b2=null;
   for(let pass=0;pass<3;pass++){
     g=geom(ls,null,side,tt);bd=band(g.poly,side,tt);
