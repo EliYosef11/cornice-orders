@@ -546,7 +546,7 @@ function vOrders(){
   <div class="row" style="margin-bottom:10px">${chip('all','הכול')}${chip('open','פתוחות')}${chip('late','באיחור')}${Object.keys(ST).map(k=>chip(k,ST[k])).join('')}</div>
   <div class="row" style="margin-bottom:14px"><input id="fq" data-fq placeholder="חיפוש לפי מספר, לקוח או פרויקט…" value="${esc(q)}" style="flex:1;min-width:200px" aria-label="חיפוש הזמנה"></div>
   <div class="card">${l.length?`<div class="tw"><table><thead><tr><th>מס׳</th><th>תאריך</th><th>לקוח</th><th>פרויקט</th><th>אספקה</th><th class="num">אלמנטים</th><th class="num">מ״א</th><th>סטטוס</th><th></th></tr></thead><tbody>
-  ${l.map(o=>{const c=cust(o.customerId);return `<tr><td class="num"><b>${esc(o.num)}</b></td><td class="num">${dHe(o.date)}</td><td>${c?esc(c.name):'—'}</td><td>${esc(o.project)||'—'}</td><td class="num">${dHe(o.delivery)||'—'}${late(o)?' <span class="st st-late">באיחור</span>':''}</td><td class="num">${o.items.length}</td><td class="num">${fmt(orderLm(o))}</td><td>${stSel(o)}</td><td><button class="sm pri" data-a="oopen" data-id="${esc(o.id)}">פתיחה</button></td></tr>`}).join('')}
+  ${l.map(o=>{const c=cust(o.customerId);return `<tr><td class="num"><b>${esc(o.num)}</b></td><td class="num">${dHe(o.date)}</td><td>${c?esc(c.name):'—'}</td><td>${esc(o.project)||'—'}</td><td class="num">${dHe(o.delivery)||'—'}${late(o)?' <span class="st st-late">באיחור</span>':''}</td><td class="num">${o.items.length}</td><td class="num">${fmt(orderLm(o))}</td><td>${stSel(o)}</td><td><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="sm pri" data-a="oopen" data-id="${esc(o.id)}">פתיחה</button><button class="sm danger" data-a="odel" data-id="${esc(o.id)}" aria-label="מחיקת הזמנה ${esc(o.num)}">מחיקה</button></div></td></tr>`}).join('')}
   </tbody></table></div><div class="total" style="margin-top:12px">${l.length} הזמנות · ${fmt(l.reduce((a,o)=>a+orderLm(o),0))} מ״א</div>`:'<div class="empty">אין הזמנות שמתאימות לסינון.</div>'}</div>`;
 }
 function vHome(){
@@ -595,7 +595,7 @@ function vOrder(){
   <td><div class="row" style="justify-content:flex-end"><button class="sm" data-a="iedit" data-id="${esc(it.id)}">עריכה</button><button class="sm" data-a="idup" data-id="${esc(it.id)}">שכפול</button><button class="sm danger" data-a="idel" data-id="${esc(it.id)}">הסרה</button></div></td></tr>`).join('')}
   </tbody></table></div>`:'<div class="empty">עדיין לא נוספו אלמנטים. לחצו על „הוספת אלמנט״ ובחרו פרופיל מהקטלוג.</div>'}</div>
   <div class="card row"><div class="total">סה״כ: ${fmt(orderLm(o))} מ״א <small>· ${o.items.length} אלמנטים · ${o.items.reduce((a,i)=>a+(+i.qty||0),0)} יחידות</small></div><div class="sp"></div>
-  <button class="pri big" data-a="pdf" ${o.items.length?'':'disabled'}>הפקת תיק ייצור (PDF)</button></div>`;
+  <button class="danger" data-a="odel" data-id="${esc(o.id)}">מחיקת ההזמנה</button><button class="pri big" data-a="pdf" ${o.items.length?'':'disabled'}>הפקת תיק ייצור (PDF)</button></div>`;
 }
 function vTypes(){
   const all=types(),nd=db.profiles.filter(x=>x.del).length;
@@ -801,7 +801,7 @@ const A={
     o.id=uid();o.num=nextNum();o.status='draft';o.date=today();o.delivery='';o.items.forEach(i=>i.id=uid());
     db.orders.push(o);saveOrder(o,1);go({n:'order',id:o.id});
   },
-  odel(el){const id=el.dataset.id;ask('למחוק את ההזמנה? לא ניתן לשחזר.',()=>{delOrder(id);render()})},
+  odel(el){const id=el.dataset.id,o=order(id);if(!o)return;ask(`למחוק את הזמנה ${o.num}? לא ניתן לשחזר.`,()=>{const here=V.n==='order'&&V.id===id;delOrder(id);here?go({n:'orders',st:'all',fq:''}):render()})},
   oback(){if(V.prof)return go({n:'types'});order(V.oid)?go({n:'order',id:V.oid}):go({n:'home'})},
   inew(){go({n:'item',oid:V.id,isNew:true,it:newItem()})},
   iedit(el){go({n:'item',oid:V.id,it:JSON.parse(JSON.stringify(order(V.id).items.find(i=>i.id===el.dataset.id)))})},
