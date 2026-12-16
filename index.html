@@ -90,7 +90,15 @@ td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .crumb{color:var(--mute);margin-bottom:12px;font-size:14.5px}
 .crumb a{color:var(--navy);cursor:pointer;text-decoration:underline}
 .chip{border:0;border-bottom:3px solid transparent;background:none;color:var(--ink);font-weight:500;min-height:0;padding:6px 10px;font-size:15px}.chip:hover{background:none;border-bottom-color:var(--line)}.chip.on{color:var(--navy);font-weight:700;border-bottom-color:var(--cyan)}
-.tcard{cursor:default}.tcard:hover{border-color:var(--line);border-bottom-color:var(--line)}.tcard .row{justify-content:center;margin-top:10px;gap:8px}
+.tcard{cursor:default;position:relative}.tcard:hover{border-color:var(--line);border-bottom-color:var(--line)}
+.mn{position:absolute;top:6px;inset-inline-end:6px}
+.mn summary{list-style:none;cursor:pointer;width:36px;height:36px;display:grid;place-items:center;color:var(--mute);fill:currentColor}
+.mn summary::-webkit-details-marker{display:none}
+.mn summary svg{width:4px;height:18px;max-height:none}
+.mn summary:hover,.mn[open] summary{background:var(--soft);color:var(--navy)}
+.mn summary:focus-visible{outline:3px solid var(--cyan);outline-offset:1px}
+.mnu{position:absolute;top:38px;inset-inline-end:0;z-index:3;background:#fff;border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,30,70,.16);min-width:120px;display:grid}
+.mnu button{border:0;text-align:right;font-weight:600;min-height:40px;padding:8px 16px}.mnu button:hover{background:var(--soft)}
 .tag{display:inline-block;background:var(--soft);color:var(--navy);padding:2px 10px;font-size:13.5px;font-weight:600}
 .empty{text-align:center;color:var(--mute);padding:28px}
 .gh{margin:30px 0 12px}
@@ -376,6 +384,7 @@ function geom(segs,start,side,t){
   return {pts,parts,end:p,poly};
 }
 /* the board drawn at its real thickness: the measured face plus a parallel face t away */
+let CLIPN=0;
 function band(poly,side,t){
   const q=poly.filter((p,i)=>!i||Math.hypot(p[0]-poly[i-1][0],p[1]-poly[i-1][1])>1e-6),n=[],off=[],jn=[];
   for(let i=0;i<q.length-1;i++){const dx=q[i+1][0]-q[i][0],dy=q[i+1][1]-q[i][1],l=Math.hypot(dx,dy);n.push([-dy/l*side,dx/l*side])}
@@ -452,10 +461,22 @@ function profileSVG(segs,o={}){
   }
   let im='';
   if(ib){
-    im=`<defs><pattern id="insp" width="9" height="8" patternUnits="userSpaceOnUse"><rect width="9" height="8" fill="#fbe7a1"/><path d="M0 6L2.25 2L4.5 6L6.75 2L9 6" fill="none" stroke="#b7791f" stroke-width="1"/></pattern></defs><path d="M${ib[0].concat(ib[1].slice().reverse()).map(p=>P(p).map(F).join(' ')).join(' L')}Z" fill="url(#insp)" stroke="#b7791f" stroke-width="1" stroke-linejoin="round"/>`;
-    if(lab)t+=`<rect x="${w-24}" y="6" width="16" height="11" fill="url(#insp)" stroke="#b7791f" stroke-width="1"/><text x="${w-30}" y="16" text-anchor="start" font-size="12" font-weight="700" fill="#8a5a00" style="direction:rtl">בידוד מינרלי 1״</text>`;
+    /* drawn as on the order forms: a white strip along each inner face with the looped mineral-wool symbol */
+    const A=ib[0],B=ib[1],cid='ic'+(++CLIPN);let ol='',lp='';
+    for(let i=0;i<A.length-1&&i<B.length-1;i++){
+      const a=P(A[i]),b=P(A[i+1]),c=P(B[i+1]),e=P(B[i]),L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.5)continue;
+      const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;let nx=-uy,ny=ux;const hg=(e[0]-a[0])*nx+(e[1]-a[1])*ny,h=Math.abs(hg);if(hg<0){nx=-nx;ny=-ny}
+      const quad=`M${F(a[0])} ${F(a[1])}L${F(b[0])} ${F(b[1])}L${F(c[0])} ${F(c[1])}L${F(e[0])} ${F(e[1])}Z`;ol+=quad;
+      if(h<2||L<h*.8)continue;
+      const n=Math.max(2,Math.round(L/(h*.42))),pc=L/n,pt=(x,y)=>F(a[0]+ux*x+nx*y)+' '+F(a[1]+uy*x+ny*y);
+      let dd='M'+pt(-2*pc,h*.06),x=-2*pc,up=false;
+      for(let k=0;k<n+4;k++){const y0=up?h*.94:h*.06,y1=up?h*.06:h*.94;dd+=`C${pt(x+pc*2.1,y0)} ${pt(x-pc*1.1,y1)} ${pt(x+pc,y1)}`;x+=pc;up=!up}
+      lp+=`<clipPath id="${cid}_${i}"><path d="${quad}"/></clipPath><path d="${dd}" clip-path="url(#${cid}_${i})" fill="none" stroke="#23262f" stroke-width="${lab?.9:.7}"/>`;
+    }
+    im=`<path d="${ol}" fill="#fff" stroke="#23262f" stroke-width=".8" stroke-linejoin="round"/>${lp}`;
+    if(lab)t+=`<rect x="${w-28}" y="5" width="22" height="12" fill="#fff" stroke="#23262f" stroke-width=".8"/><path d="M${w-28} 7C${w-21} 7 ${w-29} 15 ${w-22.5} 15C${w-16} 15 ${w-24} 7 ${w-17} 7C${w-10} 7 ${w-18} 15 ${w-11.5} 15C${w-5} 15 ${w-13} 7 ${w-6} 7" fill="none" stroke="#23262f" stroke-width=".8"/><text x="${w-34}" y="16" text-anchor="start" font-size="12" font-weight="700" fill="#23262f" style="direction:rtl">בידוד מינרלי 1״ · צפיפות 24 ק״ג/מ״ק</text>`;
   }
-  return head+im+`<path d="${d}" fill="#f3ead9" stroke="#23262f" stroke-width="1.6" stroke-linejoin="round"/><path d="${bd.jn.map(([u,v])=>'M'+P(u).map(F).join(' ')+'L'+P(v).map(F).join(' ')).join('')}" stroke="#23262f" stroke-width="1.1" fill="none"/>${wm}${dm}${t}</svg>`;
+  return head+im+`<path d="${d}" fill="${o.fill||'#f3ead9'}" stroke="#23262f" stroke-width="1.6" stroke-linejoin="round"/><path d="${bd.jn.map(([u,v])=>'M'+P(u).map(F).join(' ')+'L'+P(v).map(F).join(' ')).join('')}" stroke="#23262f" stroke-width="1.1" fill="none"/>${wm}${dm}${t}</svg>`;
 }
 /* flat layout of the board (פריסה) with V-cut positions */
 function flatSVG(segs){
@@ -474,7 +495,8 @@ function flatSVG(segs){
   out+=`<text x="${x0}" y="101" font-size="11" fill="#555">0</text><text x="${fmt(x0+MAXW*sc)}" y="101" text-anchor="end" font-size="11" fill="#555">${MAXW} mm</text></svg>`;
   return out;
 }
-const sk=it=>({ext:it.dimSide!==DIMS[1],white:it.white===WHITE[1]?'in':'out',insul:isAc(it)&&it.insul===YN[1]});
+const BFILL={[BOARDS[1]]:'#bfe3ba',[BOARDS[2]]:'#f4cdd6'};
+const sk=it=>({ext:it.dimSide!==DIMS[1],white:it.white===WHITE[1]?'in':'out',insul:isAc(it)&&it.insul===YN[1],fill:BFILL[it.board]});
 const dimsTxt=it=>groups(it.segs).map(g=>`${g.L}=${g.s.arc?'R':''}${fmt(+g.s.len)}`).join('  ');
 const itemLm=it=>(+it.qty||0)*(+it.unitLen||0)/100;
 const orderLm=o=>o.items.reduce((a,i)=>a+itemLm(i),0);
@@ -601,8 +623,8 @@ function vTypes(){
   const all=types(),nd=db.profiles.filter(x=>x.del).length;
   return `<h1>סוגי קרניזים</h1><p class="lead">הסוגים שמופיעים בבחירת פרופיל בהזמנה. אפשר להוסיף סוג חדש, לערוך או למחוק. הזמנות קיימות לא משתנות כשעורכים או מוחקים סוג.</p>
   ${CATS.map(([c,n])=>{const l=all.filter(t=>t.cat===c);return `<div class="row gh"><h2 style="margin:0">${n}</h2><div class="sp"></div><button class="sm" data-a="tnew" data-cat="${c}">סוג חדש ב${n}</button></div>
-  ${l.length?`<div class="grid">${l.map(t=>`<div class="tile tcard">${profileSVG(t.segs,{w:200,h:130,labels:false,insul:c==='k'})}<b>${esc(t.name)}</b><span>${esc(t.desc)||'&nbsp;'}</span>
-   <div class="row"><button class="sm" data-a="tedit" data-k="${esc(t.k)}">עריכה</button><button class="sm danger" data-a="tdel" data-k="${esc(t.k)}">מחיקה</button></div></div>`).join('')}</div>`:'<div class="card empty">אין עדיין סוגים בקטגוריה זו.</div>'}`}).join('')}
+  ${l.length?`<div class="grid">${l.map(t=>`<div class="tile tcard">${profileSVG(t.segs,{w:200,h:130,labels:false,insul:c==='k',fill:c==='k'?BFILL[BOARDS[1]]:''})}<b>${esc(t.name)}</b><span>${esc(t.desc)||'&nbsp;'}</span>
+   <details class="mn"><summary aria-label="אפשרויות עבור ${esc(t.name)}"><svg viewBox="0 0 4 18" width="4" height="18" aria-hidden="true"><circle cx="2" cy="2" r="2"/><circle cx="2" cy="9" r="2"/><circle cx="2" cy="16" r="2"/></svg></summary><div class="mnu"><button data-a="tedit" data-k="${esc(t.k)}">עריכה</button><button class="danger" data-a="tdel" data-k="${esc(t.k)}">מחיקה</button></div></details></div>`).join('')}</div>`:'<div class="card empty">אין עדיין סוגים בקטגוריה זו.</div>'}`}).join('')}
   ${nd?`<div class="row" style="margin-top:22px"><button class="sm" data-a="trestore">שחזור ${nd} סוגים מובנים שנמחקו</button></div>`:''}`;
 }
 function vItem(){
@@ -610,7 +632,7 @@ function vItem(){
   const pf=V.prof;
   const crumb=pf?`<div class="crumb"><a data-a="types">סוגי קרניזים</a> ‹ ${pf.isNew?'סוג חדש':'עריכת סוג'}</div>`:`<div class="crumb"><a data-a="oback">הזמנה ${o?esc(o.num):''}</a> ‹ ${V.isNew?'אלמנט חדש':'עריכת אלמנט'}</div>`;
   if(!it.type){
-    const tile=(t,attr,sub)=>`<button class="tile" data-a="pick" ${attr}>${t.k==='FREE'?FREEICON:profileSVG(t.segs,{w:200,h:130,labels:false,insul:t.cat==='k'})}<b>${esc(t.name)}</b><span>${sub}</span></button>`;
+    const tile=(t,attr,sub)=>`<button class="tile" data-a="pick" ${attr}>${t.k==='FREE'?FREEICON:profileSVG(t.segs,{w:200,h:130,labels:false,insul:t.cat==='k',fill:t.cat==='k'?BFILL[BOARDS[1]]:''})}<b>${esc(t.name)}</b><span>${sub}</span></button>`;
     const all=types(),fr=CAT.find(t=>t.k==='FREE');
     return crumb+`<h1>בחירת פרופיל</h1><p class="lead">לחצו על הצורה המתאימה. את המידות תזינו בשלב הבא.</p>
     ${CATS.map(([c,n])=>{const l=all.filter(t=>t.cat===c);return l.length?`<h2 class="gh">${n}</h2><div class="grid">${l.map(t=>tile(t,`data-k="${esc(t.k)}"`,esc(t.desc))).join('')}</div>`:''}).join('')}
@@ -668,7 +690,7 @@ function segRows(it,free){
 }
 function refreshItem(){
   const it=V.it,tot=total(it.segs),errs=itemErrors(it);
-  $('#pv').innerHTML=profileSVG(it.segs,{w:440,h:340,...sk(it),...(V.prof?{insul:V.prof.cat==='k'}:{})});
+  $('#pv').innerHTML=profileSVG(it.segs,{w:440,h:340,...sk(it),...(V.prof?{insul:V.prof.cat==='k',fill:V.prof.cat==='k'?BFILL[BOARDS[1]]:''}:{})});
   $('#fl').innerHTML=flatSVG(it.segs);
   $('#tt').textContent=`סך הפריסה: ${fmt(tot)} מתוך ${MAXW} מ״מ`;
   const bar=$('#bar');bar.classList.toggle('over',tot>MAXW);bar.firstElementChild.style.width=Math.min(100,tot/MAXW*100)+'%';
@@ -842,6 +864,7 @@ const A={
 function resegs(){$('#segs').innerHTML=segRows(V.it,V.prof?!V.prof.dims:true);refreshItem()}
 
 document.addEventListener('click',e=>{
+  document.querySelectorAll('details.mn[open]').forEach(d=>{if(!d.contains(e.target))d.open=false});
   const dr=e.target.closest('#draw');
   if(dr){
     const it=V.it,p=drawPt(e);
