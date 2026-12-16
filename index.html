@@ -405,15 +405,21 @@ function profileSVG(segs,o={}){
   const idx=[],raw=segs.filter((s,i)=>+s.len>0&&idx.push(i)),cap=5*Math.max(Math.min(...raw.map(s=>+s.len)),2*T),nts=raw.some(s=>+s.len>cap);
   const ls=raw.map(s=>({...s,len:Math.min(+s.len,cap)})),side=sideOf(ls,o.ext);
   let g,bd,ib=null,s=1,ox=0,oy=0,tt=T;
-  for(let pass=0;pass<2;pass++){
+  /* one board thickness on every sketch: a fixed share of the picture, never thinner than true scale, and thin enough for the tightest radius or shortest side */
+  const TH=o.th||(lab?w*.045:w*.065),e2=o.ext!==false,lim=Math.min(...ls.map(x=>x.arc?+x.len*.8:+x.len*.5));
+  let b2=null;
+  for(let pass=0;pass<3;pass++){
     g=geom(ls,null,side,tt);bd=band(g.poly,side,tt);
     if(!bd)return head+`<text x="${w/2}" y="${h/2}" text-anchor="middle" fill="#8a8f9a" font-size="15">אין עדיין שרטוט</text></svg>`;
-    /* mineral wool, 1 inch, on the inner face of the cover */
-    if(o.insul){const x=band(g.poly,side,o.ext!==false?3*tt:-2*tt);ib=x?[o.ext!==false?bd.off:bd.q,x.off]:null}
-    const all=bd.q.concat(bd.off,ib?ib[1]:[]),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
+    /* second board of a double cover, on the inner face */
+    b2=o.dbl?band(g.poly,side,e2?2*tt:-tt):null;
+    /* mineral wool, 1 inch, inside the boards */
+    const k0=o.dbl?(e2?2:-1):(e2?1:0);
+    if(o.insul){const x=band(g.poly,side,(k0+(e2?2:-2))*tt);ib=x?[b2?b2.off:(e2?bd.off:bd.q),x.off]:null}else ib=null;
+    const all=bd.q.concat(bd.off,b2?b2.off:[],ib?ib[1]:[]),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
     const mnx=Math.min(...xs),mny=Math.min(...ys),bw=Math.max(...xs)-mnx,bh=Math.max(...ys)-mny;
     s=Math.min((w-2*pad)/Math.max(bw,.01),(h-2*pad)/Math.max(bh,.01));ox=(w-bw*s)/2-mnx*s;oy=(h-bh*s)/2-mny*s;
-    if(T*s>=2.5)break;tt=2.5/s;
+    const want=Math.max(T,Math.min(TH/s,lim));if(pass===2||Math.abs(want-tt)*s<.4)break;tt=want;
   }
   const P=p=>[p[0]*s+ox,p[1]*s+oy],tpx=tt*s;
   const cx=g.pts.reduce((a,p)=>a+p[0],0)/g.pts.length*s+ox,cy=g.pts.reduce((a,p)=>a+p[1],0)/g.pts.length*s+oy;
@@ -476,6 +482,7 @@ function profileSVG(segs,o={}){
     im=`<path d="${ol}" fill="#fff" stroke="#23262f" stroke-width=".8" stroke-linejoin="round"/>${lp}`;
     if(lab)t+=`<rect x="${w-28}" y="5" width="22" height="12" fill="#fff" stroke="#23262f" stroke-width=".8"/><path d="M${w-28} 7C${w-21} 7 ${w-29} 15 ${w-22.5} 15C${w-16} 15 ${w-24} 7 ${w-17} 7C${w-10} 7 ${w-18} 15 ${w-11.5} 15C${w-5} 15 ${w-13} 7 ${w-6} 7" fill="none" stroke="#23262f" stroke-width=".8"/><text x="${w-34}" y="16" text-anchor="start" font-size="12" font-weight="700" fill="#23262f" style="direction:rtl">בידוד מינרלי 1״ · צפיפות 24 ק״ג/מ״ק</text>`;
   }
+  if(b2){const f2=e2?bd.off:bd.q;im+=`<path d="M${f2.concat(b2.off.slice().reverse()).map(p=>P(p).map(F).join(' ')).join(' L')}Z" fill="${o.fill||'#f3ead9'}" stroke="#23262f" stroke-width="1.6" stroke-linejoin="round"/>`+(e2?`<path d="${b2.jn.map(([u,v])=>'M'+P(u).map(F).join(' ')+'L'+P(v).map(F).join(' ')).join('')}" stroke="#23262f" stroke-width="1.1" fill="none"/>`:`<path d="${b2.jn.map(([u,v])=>'M'+P(u).map(F).join(' ')+'L'+P(v).map(F).join(' ')).join('')}" stroke="#23262f" stroke-width="1.1" fill="none"/>`)}
   return head+im+`<path d="${d}" fill="${o.fill||'#f3ead9'}" stroke="#23262f" stroke-width="1.6" stroke-linejoin="round"/><path d="${bd.jn.map(([u,v])=>'M'+P(u).map(F).join(' ')+'L'+P(v).map(F).join(' ')).join('')}" stroke="#23262f" stroke-width="1.1" fill="none"/>${wm}${dm}${t}</svg>`;
 }
 /* flat layout of the board (פריסה) with V-cut positions */
@@ -496,7 +503,7 @@ function flatSVG(segs){
   return out;
 }
 const BFILL={[BOARDS[1]]:'#bfe3ba',[BOARDS[2]]:'#f4cdd6'};
-const sk=it=>({ext:it.dimSide!==DIMS[1],white:it.white===WHITE[1]?'in':'out',insul:isAc(it)&&it.insul===YN[1],fill:BFILL[it.board]});
+const sk=it=>({ext:it.dimSide!==DIMS[1],white:it.white===WHITE[1]?'in':'out',insul:isAc(it)&&it.insul===YN[1],dbl:isAc(it)&&it.layers===LAYERS[1],fill:BFILL[it.board]});
 const dimsTxt=it=>groups(it.segs).map(g=>`${g.L}=${g.s.arc?'R':''}${fmt(+g.s.len)}`).join('  ');
 const itemLm=it=>(+it.qty||0)*(+it.unitLen||0)/100;
 const orderLm=o=>o.items.reduce((a,i)=>a+itemLm(i),0);
@@ -662,7 +669,7 @@ function vItem(){
       <label class="f">אורך יחידה (מ׳)<input data-ifm="unitLen" type="number" inputmode="decimal" min="0.01" step="any" value="${it.unitLen===''?'':+it.unitLen/100}" style="direction:ltr;text-align:center;font-size:20px;font-weight:700"></label></div></div>
     <div class="card"><h2>פרטי ביצוע</h2><div class="fg">
       ${sel('glued','מודבק',YN)}${sel('white','צד לבן לצביעה',WHITE)}${sel('dimSide','המידות בסקיצה',DIMS)}${sel('board','סוג לוח (עובי 12.5 מ״מ)',BOARDS)}
-      ${isAc(it)?sel('layers','שכבות גבס',LAYERS)+sel('insul','בידוד מינרלי 1״',YN)+sel('mesh','רשת',YN):''}</div>
+      ${isAc(it)?sel('layers','לוח גבס – בודד או כפול',LAYERS)+sel('insul','בידוד מינרלי 1״',YN)+sel('mesh','רשת',YN):''}</div>
       <label class="f">שם / מיקום האלמנט<input data-if="name" value="${esc(it.name)}" placeholder="לדוגמה: קרניז סלון"></label>
       <label class="f">הערות לייצור<textarea data-if="notes" rows="2">${esc(it.notes)}</textarea></label></div>`}
    </div>
@@ -831,6 +838,7 @@ const A={
   idel(el){const id=el.dataset.id;ask('להסיר את האלמנט מההזמנה?',()=>{const o=order(V.id);if(!o)return;o.items=o.items.filter(i=>i.id!==id);saveOrder(o,1);render()})},
   pick(el){
     const it=V.it,st=el.dataset.std!=null?STD[+el.dataset.std]:null,t=typeOf(st?st.b:el.dataset.k)||(st?{k:st.b,cat:'c',name:st.name,segs:st.segs}:null);if(!t)return;
+    if(it.tcat==='k'&&t.cat!=='k'){it.board=BOARDS[0];it.insul=YN[0];it.layers=LAYERS[0]}
     it.type=t.k;it.tname=t.name;it.tcat=t.cat||'';it.segs=(st||t).segs.map(s=>({...s}));it.std=!!st;delete it.start;
     it.name=st?st.name+' '+st.dims+(st.note?' – '+st.note:''):t.k==='FREE'?'פרופיל מיוחד':t.name;
     if(st){it.unitLen=300;it.dimSide=DIMS[0];it.white=WHITE[0]}
