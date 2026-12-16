@@ -169,7 +169,7 @@ dialog p{margin:0 0 18px;font-weight:600}
 </header>
 <main id="app"></main>
 <div id="print" hidden></div>
-<footer class="ft"><img id="lgw" alt="KNAUF"><img id="clm" class="claim" alt="Build on us."><span class="sp"></span><span>מערכת ניהול הזמנות קרניזים</span></footer>
+<footer class="ft"><img id="lgw" alt="KNAUF"><img id="clm" class="claim" alt="Build on us."><span class="sp"></span><span id="sync"></span><span>מערכת ניהול הזמנות קרניזים</span></footer>
 <dialog id="dlg"><p id="dlgt"></p><div class="row"><button class="pri" id="dlgy">אישור</button><button id="dlgn">ביטול</button></div></dialog>
 <div id="toast" role="status" hidden></div>
 
@@ -188,6 +188,9 @@ const dHe=d=>d?d.split('-').reverse().join('/'):'';
 /* ---------- data ---------- */
 const clone=o=>JSON.parse(JSON.stringify(o));
 const HOSTED=!!(window.claude&&typeof window.claude.use==='function');
+/* Shared storage for the stand-alone site: paste the Firebase web config here (null = each browser keeps its own data). */
+const FIREBASE=null;
+const FBV='10.12.2';
 let db={customers:[],orders:[]},mode='loading',store=null,dl=null,slow=false;
 const dirty=new Set(),pend={},got={c:false,o:false};
 const cust=id=>db.customers.find(c=>c.id===id);
@@ -241,17 +244,34 @@ function remote(){
   if(!$('#print').hidden||$('#dlg').open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;
   render();
 }
-function dberr(){if(mode==='loading'){mode='error';render()}else toast('החיבור לנתונים נותק. רעננו את הדף.')}
+function dberr(){if(mode==='loading'){if(!HOSTED){startLocal();toast('אין גישה לאחסון המשותף – הנתונים נשמרים בדפדפן זה בלבד.');return}mode='error';render()}else toast('החיבור לנתונים נותק. רעננו את הדף.')}
+function startCloud(s){
+  store=s;
+  s.collection('customers').onSnapshot(sn=>{db.customers=sn.docs.map(d=>normCust(d.data(),d.id));got.c=true;remote()},dberr);
+  s.collection('orders').onSnapshot(sn=>{
+    const old=db.orders,nw=sn.docs.map(d=>dirty.has(d.id)&&order(d.id)?order(d.id):normOrder(d.data(),d.id));
+    old.forEach(o=>{if(dirty.has(o.id)&&!nw.some(x=>x.id===o.id))nw.push(o)});
+    db.orders=nw;got.o=true;remote()},dberr);
+}
+/* Firestore behind the same small interface the hosted page uses: collection().onSnapshot and doc().set/delete */
+async function firebaseStore(){
+  const base='https://www.gstatic.com/firebasejs/'+FBV+'/';
+  const [A,F]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-firestore.js')]);
+  const fs=F.getFirestore(A.initializeApp(FIREBASE));
+  return {collection:c=>({onSnapshot:(cb,err)=>F.onSnapshot(F.collection(fs,c),sn=>cb({docs:sn.docs}),err)}),
+    doc:path=>{const r=F.doc(fs,path);return {set:d=>F.setDoc(r,d),delete:()=>F.deleteDoc(r)}}};
+}
+function syncNote(){const el=$('#sync');if(el)el.textContent=mode==='cloud'?'נתונים משותפים · מתעדכן בזמן אמת':mode==='local'?'הנתונים נשמרים בדפדפן זה בלבד':''}
 function init(){
-  if(!HOSTED)return startLocal();
+  if(!HOSTED){
+    if(!FIREBASE)return startLocal();
+    render();setTimeout(()=>{if(mode==='loading'){slow=true;render()}},10000);
+    firebaseStore().then(startCloud).catch(()=>{startLocal();toast('אין חיבור לאחסון המשותף – הנתונים נשמרים בדפדפן זה בלבד.')});
+    return;
+  }
   render();setTimeout(()=>{if(mode==='loading'){slow=true;render()}},10000);
   window.claude.use('db').then(s=>{
-    if(!s)return startLocal();store=s;
-    s.collection('customers').onSnapshot(sn=>{db.customers=sn.docs.map(d=>normCust(d.data(),d.id));got.c=true;remote()},dberr);
-    s.collection('orders').onSnapshot(sn=>{
-      const old=db.orders,nw=sn.docs.map(d=>dirty.has(d.id)&&order(d.id)?order(d.id):normOrder(d.data(),d.id));
-      old.forEach(o=>{if(dirty.has(o.id)&&!nw.some(x=>x.id===o.id))nw.push(o)});
-      db.orders=nw;got.o=true;remote()},dberr);
+    if(!s)return startLocal();startCloud(s);
   }).catch(startLocal);
   window.claude.use('downloads').then(d=>{dl=d;if(!$('#print').hidden)showPrint()}).catch(()=>{});
 }
@@ -451,6 +471,7 @@ function itemErrors(it){
 let V={n:'dash'};
 function go(v){V=v;render();window.scrollTo(0,0)}
 function render(){
+  syncNote();
   $('#print').hidden=true;$('#app').hidden=false;
   const nv={dash:'dash',orders:'orders',order:'orders',item:'orders'}[V.n]||'home';document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('on',b.dataset.nav===nv));
   if(mode==='loading'||mode==='error'){$('#app').innerHTML=`<div class="card empty">${mode==='error'?'לא ניתן לטעון את הנתונים. רעננו את הדף ונסו שוב.':slow?'הנתונים עדיין לא זמינים – ממשיך לנסות…':'טוען נתונים…'}</div>`;return}
