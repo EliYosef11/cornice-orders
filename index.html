@@ -189,7 +189,7 @@ const dHe=d=>d?d.split('-').reverse().join('/'):'';
 const clone=o=>JSON.parse(JSON.stringify(o));
 const HOSTED=!!(window.claude&&typeof window.claude.use==='function');
 /* Shared storage for the stand-alone site: paste the Firebase web config here (null = each browser keeps its own data). */
-const FIREBASE=null;
+const FIREBASE={projectId:'cornice-orders',appId:'1:184407917474:web:2f3d24e59663a8d792e8fb',apiKey:'AIzaSyAG6Yz1_gA4HZfS3FlyGPPMwUT-bMJ_y6w',authDomain:'cornice-orders.firebaseapp.com',storageBucket:'cornice-orders.firebasestorage.app',messagingSenderId:'184407917474'};
 const FBV='10.12.2';
 let db={customers:[],orders:[]},mode='loading',store=null,dl=null,slow=false;
 const dirty=new Set(),pend={},got={c:false,o:false};
