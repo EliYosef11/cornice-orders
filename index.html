@@ -503,7 +503,7 @@ function flatSVG(segs){
   return out;
 }
 const BFILL={[BOARDS[1]]:'#bfe3ba',[BOARDS[2]]:'#f4cdd6'};
-const sk=it=>({ext:it.dimSide!==DIMS[1],white:it.white===WHITE[1]?'in':'out',insul:isAc(it)&&it.insul===YN[1],dbl:isAc(it)&&it.layers===LAYERS[1],fill:BFILL[it.board]});
+const sk=it=>({ext:it.dimSide!==DIMS[1],white:isAc(it)?null:it.white===WHITE[1]?'in':'out',insul:isAc(it)&&it.insul===YN[1],dbl:isAc(it)&&it.layers===LAYERS[1],fill:BFILL[it.board]});
 const dimsTxt=it=>groups(it.segs).map(g=>`${g.L}=${g.s.arc?'R':''}${fmt(+g.s.len)}`).join('  ');
 const itemLm=it=>(+it.qty||0)*(+it.unitLen||0)/100;
 const orderLm=o=>o.items.reduce((a,i)=>a+itemLm(i),0);
@@ -671,7 +671,7 @@ function vItem(){
       <label class="f">מס׳ יחידות<input data-if="qty" type="number" inputmode="numeric" min="1" step="1" value="${esc(it.qty)}" style="direction:ltr;text-align:center;font-size:20px;font-weight:700"></label>
       <label class="f">אורך יחידה (מ׳)<input data-ifm="unitLen" type="number" inputmode="decimal" min="0.01" step="any" value="${it.unitLen===''?'':+it.unitLen/100}" style="direction:ltr;text-align:center;font-size:20px;font-weight:700"></label></div></div>
     <div class="card"><h2>פרטי ביצוע</h2><div class="fg">
-      ${sel('glued','מודבק',YN)}${sel('white','צד לבן לצביעה',WHITE)}${sel('dimSide','המידות בסקיצה',DIMS)}${sel('board','סוג לוח (עובי 12.5 מ״מ)',BOARDS)}
+      ${sel('glued','מודבק',YN)}${isAc(it)?'':sel('white','צד לבן לצביעה',WHITE)}${sel('dimSide','המידות בסקיצה',DIMS)}${sel('board','סוג לוח (עובי 12.5 מ״מ)',BOARDS)}
 </div>
       <label class="f">שם / מיקום האלמנט<input data-if="name" value="${esc(it.name)}" placeholder="לדוגמה: קרניז סלון"></label>
       <label class="f">הערות לייצור<textarea data-if="notes" rows="2">${esc(it.notes)}</textarea></label></div>`}
@@ -700,7 +700,7 @@ function segRows(it,free){
 }
 function refreshItem(){
   const it=V.it,tot=total(it.segs),errs=itemErrors(it);
-  $('#pv').innerHTML=profileSVG(it.segs,{w:440,h:340,...sk(it),...(V.prof?{insul:V.prof.cat==='k'&&V.prof.insul===YN[1],dbl:V.prof.cat==='k'&&V.prof.layers===LAYERS[1],fill:V.prof.cat==='k'?BFILL[BOARDS[1]]:''}:{})});
+  $('#pv').innerHTML=profileSVG(it.segs,{w:440,h:340,...sk(it),...(V.prof?{...(V.prof.cat==='k'?{white:null}:{}),insul:V.prof.cat==='k'&&V.prof.insul===YN[1],dbl:V.prof.cat==='k'&&V.prof.layers===LAYERS[1],fill:V.prof.cat==='k'?BFILL[BOARDS[1]]:''}:{})});
   $('#fl').innerHTML=flatSVG(it.segs);
   $('#tt').textContent=`סך הפריסה: ${fmt(tot)} מתוך ${MAXW} מ״מ`;
   const bar=$('#bar');bar.classList.toggle('over',tot>MAXW);bar.firstElementChild.style.width=Math.min(100,tot/MAXW*100)+'%';
@@ -752,7 +752,7 @@ function showPrint(){
       <div><table><thead><tr><th>צלע</th><th>מידה (מ״מ)</th><th>זווית לקודמת</th><th>קו חיתוך מצטבר</th></tr></thead><tbody>
       ${G.map((g,j)=>{cum+=g.p;return `<tr><td><b>${g.L}</b></td><td>${g.s.arc?`רדיוס ${fmt(+g.s.len)} (קשת ${fmt(g.p)})`:fmt(+g.s.len)}</td><td>${!j||g.s.arc||it.segs[g.i-1].arc?'—':Math.abs(tr[g.i])>179.5?'קיפול כפול':fmt(180-Math.abs(tr[g.i]))+'°'}</td><td>${j<G.length-1?fmt(cum):'קצה – '+fmt(cum)}</td></tr>`}).join('')}
       </tbody></table>
-      <div style="margin-top:6px"><b>המידות בסקיצה:</b> ${esc(it.dimSide)} &nbsp;·&nbsp; <b>צד לבן לצביעה:</b> ${esc(it.white)}</div>
+      <div style="margin-top:6px"><b>המידות בסקיצה:</b> ${esc(it.dimSide)} ${isAc(it)?'':` &nbsp;·&nbsp; <b>צד לבן לצביעה:</b> ${esc(it.white)}`}</div>
       <div><b>לוח:</b> ${esc(it.board)}, 12.5 מ״מ${isAc(it)?` &nbsp;·&nbsp; <b>שכבות:</b> ${esc(it.layers)} &nbsp;·&nbsp; <b>בידוד מינרלי:</b> ${esc(it.insul)} &nbsp;·&nbsp; <b>רשת:</b> ${esc(it.mesh)}`:''}</div></div></div>
      <div class="q"><table><thead><tr><th>מס׳ יח׳</th><th>אורך במ׳</th><th>סה״כ מ״א</th><th>מודבק כן/לא</th><th style="width:45%">הערות</th></tr></thead><tbody><tr><td><b>${+it.qty}</b></td><td><b>${fmt(it.unitLen/100)}</b></td><td><b>${fmt(itemLm(it))}</b></td><td><b>${esc(it.glued)}</b></td><td>${esc(it.notes)}</td></tr></tbody></table></div>
      <div class="fl">${flatSVG(it.segs)}</div></div>`}).join('')}
