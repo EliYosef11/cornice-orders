@@ -212,7 +212,7 @@ function normItem(d){d=d||{};return {id:str(d.id)||uid(),type:str(d.type)||'FREE
   segs:(Array.isArray(d.segs)?d.segs:[]).filter(s=>s&&(DV[s.d]||(s.a!=null&&isFinite(+s.a)))).map(s=>{const fr=d.type==='FREE'||s.a!=null;return {...(fr?{a:s.a!=null?+s.a:DA[s.d]}:{d:s.d}),len:Math.round((+s.len||0)*(d.u==='mm'?1:10)*10)/10,arc:!fr&&!!s.arc,...(s.link?{link:true}:{}),...(DV[s.e]?{e:s.e}:{}),...(s.hs<0?{hs:-1}:{})}}),std:!!d.std,u:'mm',
   unitLen:+d.unitLen||0,qty:+d.qty||0,board:str(d.board)||BOARDS[0],thick:THICK[0],glued:str(d.glued)||YN[0],white:str(d.white)||WHITE[0],dimSide:str(d.dimSide)||DIMS[0],layers:str(d.layers)||LAYERS[0],insul:str(d.insul)||YN[0],mesh:str(d.mesh)||YN[0],notes:str(d.notes)}}
 function normOrder(d,id){d=d||{};return {id,num:str(d.num),customerId:str(d.customerId),date:str(d.date),delivery:str(d.delivery),project:str(d.project),contact:str(d.contact),supplierNo:str(d.supplierNo),status:ST[d.status]?d.status:'draft',notes:str(d.notes),items:(Array.isArray(d.items)?d.items:[]).map(normItem)}}
-function normProf(d,id){d=d||{};return {id,cat:CATN[d.cat]?d.cat:'c',name:str(d.name),desc:str(d.desc),segs:normItem({type:'X',u:'mm',segs:d.segs}).segs,del:!!d.del}}
+function normProf(d,id){d=d||{};return {id,cat:CATN[d.cat]?d.cat:'c',name:str(d.name),desc:str(d.desc),segs:normItem({type:'X',u:'mm',segs:d.segs}).segs,dbl:!!d.dbl,ins:d.ins!==false,del:!!d.del}}
 function loadLocal(){
   try{const s=JSON.parse(localStorage.getItem(LS));if(s&&Array.isArray(s.customers))return {customers:s.customers.map(c=>normCust(c,str(c.id))),orders:(s.orders||[]).map(o=>normOrder(o,str(o.id))),profiles:(Array.isArray(s.profiles)?s.profiles:[]).map(x=>normProf(x,str(x.id)))}}catch(e){}
   return {orders:[],profiles:[],customers:HOSTED?[]:[{id:uid(),name:'לקוח לדוגמה',company:'חברה לדוגמה בע״מ',phone:'',email:'',address:''}]};
@@ -292,11 +292,11 @@ function init(){
 const CATS=[['c','קרניזים'],['k','כיסוי קולטן'],['t','תקרת מגשים']],CATN={c:'קרניזים',k:'כיסוי קולטן',t:'תקרת מגשים'},G2C={c:'c',s:'c',r:'c',a:'k',t:'t'};
 function types(){
   const out=[];
-  CAT.forEach(t=>{if(t.hide||t.g==='f')return;const o=db.profiles.find(x=>x.id===t.k);if(o&&o.del)return;out.push(o?{k:t.k,cat:o.cat,name:o.name,desc:o.desc,segs:o.segs,builtin:true}:{k:t.k,cat:G2C[t.g],name:t.name,desc:t.desc,segs:t.segs,builtin:true})});
-  db.profiles.forEach(x=>{if(!x.del&&!CAT.some(t=>t.k===x.id))out.push({k:x.id,cat:x.cat,name:x.name,desc:x.desc,segs:x.segs})});
+  CAT.forEach(t=>{if(t.hide||t.g==='f')return;const o=db.profiles.find(x=>x.id===t.k);if(o&&o.del)return;out.push(o?{k:t.k,cat:o.cat,name:o.name,desc:o.desc,segs:o.segs,dbl:o.dbl,ins:o.ins,builtin:true}:{k:t.k,cat:G2C[t.g],name:t.name,desc:t.desc,segs:t.segs,dbl:false,ins:true,builtin:true})});
+  db.profiles.forEach(x=>{if(!x.del&&!CAT.some(t=>t.k===x.id))out.push({k:x.id,cat:x.cat,name:x.name,desc:x.desc,segs:x.segs,dbl:x.dbl,ins:x.ins})});
   return out;
 }
-function typeOf(k){const t=types().find(x=>x.k===k);if(t)return t;const b=CAT.find(x=>x.k===k&&(x.hide||x.g==='f'));return b?{k:b.k,cat:G2C[b.g],name:b.name,desc:b.desc,segs:b.segs}:null}
+function typeOf(k){const t=types().find(x=>x.k===k);if(t)return t;const b=CAT.find(x=>x.k===k&&(x.hide||x.g==='f'));return b?{k:b.k,cat:G2C[b.g],name:b.name,desc:b.desc,segs:b.segs,dbl:false,ins:true}:null}
 const catName=it=>{const t=typeOf(it.type);return t?t.name:it.tname||'פרופיל מיוחד'};
 
 /* ---------- catalog ---------- */
@@ -630,7 +630,7 @@ function vTypes(){
   const all=types(),nd=db.profiles.filter(x=>x.del).length;
   return `<h1>סוגי קרניזים</h1><p class="lead">הסוגים שמופיעים בבחירת פרופיל בהזמנה. אפשר להוסיף סוג חדש, לערוך או למחוק. הזמנות קיימות לא משתנות כשעורכים או מוחקים סוג.</p>
   ${CATS.map(([c,n])=>{const l=all.filter(t=>t.cat===c);return `<div class="row gh"><h2 style="margin:0">${n}</h2><div class="sp"></div><button class="sm" data-a="tnew" data-cat="${c}">סוג חדש ב${n}</button></div>
-  ${l.length?`<div class="grid">${l.map(t=>`<div class="tile tcard">${profileSVG(t.segs,{w:200,h:130,labels:false,insul:c==='k',fill:c==='k'?BFILL[BOARDS[1]]:''})}<b>${esc(t.name)}</b><span>${esc(t.desc)||'&nbsp;'}</span>
+  ${l.length?`<div class="grid">${l.map(t=>`<div class="tile tcard">${profileSVG(t.segs,{w:200,h:130,labels:false,insul:c==='k'&&t.ins!==false,dbl:c==='k'&&t.dbl,fill:c==='k'?BFILL[BOARDS[1]]:''})}<b>${esc(t.name)}</b><span>${esc(t.desc)||'&nbsp;'}</span>
    <details class="mn"><summary aria-label="אפשרויות עבור ${esc(t.name)}"><svg viewBox="0 0 4 18" width="4" height="18" aria-hidden="true"><circle cx="2" cy="2" r="2"/><circle cx="2" cy="9" r="2"/><circle cx="2" cy="16" r="2"/></svg></summary><div class="mnu"><button data-a="tedit" data-k="${esc(t.k)}">עריכה</button><button class="danger" data-a="tdel" data-k="${esc(t.k)}">מחיקה</button></div></details></div>`).join('')}</div>`:'<div class="card empty">אין עדיין סוגים בקטגוריה זו.</div>'}`}).join('')}
   ${nd?`<div class="row" style="margin-top:22px"><button class="sm" data-a="trestore">שחזור ${nd} סוגים מובנים שנמחקו</button></div>`:''}`;
 }
@@ -639,7 +639,7 @@ function vItem(){
   const pf=V.prof;
   const crumb=pf?`<div class="crumb"><a data-a="types">סוגי קרניזים</a> ‹ ${pf.isNew?'סוג חדש':'עריכת סוג'}</div>`:`<div class="crumb"><a data-a="oback">הזמנה ${o?esc(o.num):''}</a> ‹ ${V.isNew?'אלמנט חדש':'עריכת אלמנט'}</div>`;
   if(!it.type){
-    const tile=(t,attr,sub)=>`<button class="tile" data-a="pick" ${attr}>${t.k==='FREE'?FREEICON:profileSVG(t.segs,{w:200,h:130,labels:false,insul:t.cat==='k',fill:t.cat==='k'?BFILL[BOARDS[1]]:''})}<b>${esc(t.name)}</b><span>${sub}</span></button>`;
+    const tile=(t,attr,sub)=>`<button class="tile" data-a="pick" ${attr}>${t.k==='FREE'?FREEICON:profileSVG(t.segs,{w:200,h:130,labels:false,insul:t.cat==='k'&&t.ins!==false,dbl:t.cat==='k'&&t.dbl,fill:t.cat==='k'?BFILL[BOARDS[1]]:''})}<b>${esc(t.name)}</b><span>${sub}</span></button>`;
     const all=types(),fr=CAT.find(t=>t.k==='FREE');
     return crumb+`<h1>בחירת פרופיל</h1><p class="lead">לחצו על הצורה המתאימה. את המידות תזינו בשלב הבא.</p>
     ${CATS.map(([c,n])=>{const l=all.filter(t=>t.cat===c);return l.length?`<h2 class="gh">${n}</h2><div class="grid">${l.map(t=>tile(t,`data-k="${esc(t.k)}"`,esc(t.desc))).join('')}</div>`:''}).join('')}
@@ -657,6 +657,8 @@ function vItem(){
       <label class="f">שם הסוג<input data-pf="name" value="${esc(pf.name)}" placeholder="לדוגמה: קרניז מדרגה כפול"></label>
       <label class="f">קטגוריה<select data-pf="cat">${CATS.map(([c,n])=>`<option value="${c}" ${c===pf.cat?'selected':''}>${n}</option>`).join('')}</select></label></div>
       <label class="f">תיאור קצר<input data-pf="desc" value="${esc(pf.desc)}" placeholder="לדוגמה: שתי מדרגות"></label>
+      ${pf.cat==='k'?`<div class="fg"><label class="f">לוח גבס<select data-pf="layers">${LAYERS.map(x=>`<option ${x===pf.layers?'selected':''}>${x}</option>`).join('')}</select></label>
+      <label class="f">בידוד מינרלי 1״<select data-pf="insul">${YN.map(x=>`<option ${x===pf.insul?'selected':''}>${x}</option>`).join('')}</select></label></div>`:''}
       ${pf.dims?'<div class="msg warn">בסוג הזה יש קשתות: אפשר לשנות כאן שם, קטגוריה ומידות ברירת מחדל, אך לא את הצורה עצמה.</div>':''}</div>`:''}
     ${free?`<div class="card"><h2>שרטוט החתך</h2><p class="lead" style="margin-bottom:8px">לחצו על הלוח כדי להוסיף נקודות. כל משבצת = 50 מ״מ. את האורך והזווית המדויקים אפשר לתקן בטבלה למטה.</p>
       <label class="f" style="max-width:260px">הצמדת זווית בשרטוט<select data-snap>${[[90,'90° בלבד'],[45,'כל 45°'],[15,'כל 15°'],[5,'כל 5°']].map(([v,l])=>`<option value="${v}" ${v===(V.snap||45)?'selected':''}>${l}</option>`).join('')}</select></label>
@@ -664,12 +666,13 @@ function vItem(){
       <div class="row" style="margin-top:8px"><button class="sm" data-a="dundo">ביטול צעד אחרון</button><button class="sm danger" data-a="dclear">ניקוי שרטוט</button></div></div>`:''}
     <div class="card"><h2>${pf?'מידות ברירת מחדל (מ״מ)':'מידות (מ״מ)'}</h2>${it.std?'<div class="msg ok">יחידה סטנדרטית – המידות קבועות.</div>':''}${free?'<p class="lead" style="margin-bottom:10px">זווית = הזווית בין הצלע לצלע שלפניה: 90° פינה ישרה, 135° פאזה, 0° קיפול כפול (הלוח חוזר על עצמו).</p>':''}<div id="segs">${segRows(it,free)}</div>
       ${free?'<button class="sm" data-a="sadd">הוספת צלע</button>':''}</div>
+    ${!pf&&isAc(it)?`<div class="card"><h2>כיסוי קולטן</h2><div class="fg">${sel('layers','לוח גבס',LAYERS)}${sel('insul','בידוד מינרלי 1״',YN)}${sel('mesh','רשת',YN)}</div></div>`:''}
     ${pf?'':`<div class="card"><h2>כמות ואורך</h2><div class="fg">
       <label class="f">מס׳ יחידות<input data-if="qty" type="number" inputmode="numeric" min="1" step="1" value="${esc(it.qty)}" style="direction:ltr;text-align:center;font-size:20px;font-weight:700"></label>
       <label class="f">אורך יחידה (מ׳)<input data-ifm="unitLen" type="number" inputmode="decimal" min="0.01" step="any" value="${it.unitLen===''?'':+it.unitLen/100}" style="direction:ltr;text-align:center;font-size:20px;font-weight:700"></label></div></div>
     <div class="card"><h2>פרטי ביצוע</h2><div class="fg">
       ${sel('glued','מודבק',YN)}${sel('white','צד לבן לצביעה',WHITE)}${sel('dimSide','המידות בסקיצה',DIMS)}${sel('board','סוג לוח (עובי 12.5 מ״מ)',BOARDS)}
-      ${isAc(it)?sel('layers','לוח גבס – בודד או כפול',LAYERS)+sel('insul','בידוד מינרלי 1״',YN)+sel('mesh','רשת',YN):''}</div>
+</div>
       <label class="f">שם / מיקום האלמנט<input data-if="name" value="${esc(it.name)}" placeholder="לדוגמה: קרניז סלון"></label>
       <label class="f">הערות לייצור<textarea data-if="notes" rows="2">${esc(it.notes)}</textarea></label></div>`}
    </div>
@@ -697,7 +700,7 @@ function segRows(it,free){
 }
 function refreshItem(){
   const it=V.it,tot=total(it.segs),errs=itemErrors(it);
-  $('#pv').innerHTML=profileSVG(it.segs,{w:440,h:340,...sk(it),...(V.prof?{insul:V.prof.cat==='k',fill:V.prof.cat==='k'?BFILL[BOARDS[1]]:''}:{})});
+  $('#pv').innerHTML=profileSVG(it.segs,{w:440,h:340,...sk(it),...(V.prof?{insul:V.prof.cat==='k'&&V.prof.insul===YN[1],dbl:V.prof.cat==='k'&&V.prof.layers===LAYERS[1],fill:V.prof.cat==='k'?BFILL[BOARDS[1]]:''}:{})});
   $('#fl').innerHTML=flatSVG(it.segs);
   $('#tt').textContent=`סך הפריסה: ${fmt(tot)} מתוך ${MAXW} מ״מ`;
   const bar=$('#bar');bar.classList.toggle('over',tot>MAXW);bar.firstElementChild.style.width=Math.min(100,tot/MAXW*100)+'%';
@@ -786,23 +789,23 @@ const newItem=()=>({id:uid(),type:'',tname:'',tcat:'',name:'',segs:[],std:false,
 const A={
   home(){go({n:'home'})},
   types(){go({n:'types'})},
-  tnew(el){go({n:'item',prof:{id:'P'+uid(),cat:el.dataset.cat,name:'',desc:'',isNew:true},it:{...newItem(),type:'FREE'}})},
+  tnew(el){go({n:'item',prof:{id:'P'+uid(),cat:el.dataset.cat,name:'',desc:'',layers:LAYERS[0],insul:YN[1],isNew:true},it:{...newItem(),type:'FREE'}})},
   tedit(el){
     const t=typeOf(el.dataset.k);if(!t)return;const dims=t.segs.some(s=>s.arc);
     const segs=t.segs.map(s=>dims?{...s}:{a:s.a!=null?+s.a:DA[s.d],len:s.len,arc:false,...(s.hs<0?{hs:-1}:{})}),it={...newItem(),type:dims?t.k:'FREE',segs};
     if(!dims&&segs.length){const g=geom(segs,[0,0],1,T),xs=g.pts.map(q=>q[0]),ys=g.pts.map(q=>q[1]),r5=v=>Math.round(v/5)*5;it.start=[r5(400-(Math.min(...xs)+Math.max(...xs))/2),r5(250-(Math.min(...ys)+Math.max(...ys))/2)]}
-    go({n:'item',prof:{id:t.k,cat:t.cat,name:t.name,desc:t.desc||'',dims},it});
+    go({n:'item',prof:{id:t.k,cat:t.cat,name:t.name,desc:t.desc||'',layers:t.dbl?LAYERS[1]:LAYERS[0],insul:t.ins!==false?YN[1]:YN[0],dims},it});
   },
   tdel(el){
     const k=el.dataset.k,t=typeOf(k);if(!t)return;
-    ask(`למחוק את הסוג "${t.name}"? הזמנות קיימות לא ישתנו.`,()=>{CAT.some(x=>x.k===k)?saveProf({id:k,cat:t.cat,name:t.name,desc:t.desc||'',segs:[],del:true}):delProf(k);render()});
+    ask(`למחוק את הסוג "${t.name}"? הזמנות קיימות לא ישתנו.`,()=>{CAT.some(x=>x.k===k)?saveProf({id:k,cat:t.cat,name:t.name,desc:t.desc||'',segs:[],dbl:false,ins:true,del:true}):delProf(k);render()});
   },
   trestore(){db.profiles.filter(x=>x.del).map(x=>x.id).forEach(delProf);render()},
   psave(){
     const pf=V.prof,it=V.it;
     if(!pf.name.trim()){$('#perr').innerHTML='<div class="msg err">יש להזין שם לסוג.</div>';window.scrollTo(0,0);return}
     if(itemErrors(it).length)return;
-    saveProf({id:pf.id,cat:CATN[pf.cat]?pf.cat:'c',name:pf.name.trim(),desc:pf.desc.trim(),segs:normItem({type:'X',u:'mm',segs:it.segs}).segs,del:false});
+    saveProf({id:pf.id,cat:CATN[pf.cat]?pf.cat:'c',name:pf.name.trim(),desc:pf.desc.trim(),segs:normItem({type:'X',u:'mm',segs:it.segs}).segs,dbl:pf.layers===LAYERS[1],ins:pf.insul!==YN[0],del:false});
     go({n:'types'});
   },
   hnew(){if(V.n==='cust'&&cust(V.id))return A.onew();go({n:'home',pick:1})},
@@ -842,7 +845,7 @@ const A={
     it.type=t.k;it.tname=t.name;it.tcat=t.cat||'';it.segs=(st||t).segs.map(s=>({...s}));it.std=!!st;delete it.start;
     it.name=st?st.name+' '+st.dims+(st.note?' – '+st.note:''):t.k==='FREE'?'פרופיל מיוחד':t.name;
     if(st){it.unitLen=300;it.dimSide=DIMS[0];it.white=WHITE[0]}
-    if(t.cat==='k'){it.board=BOARDS[1];it.insul=YN[1]}
+    if(t.cat==='k'){it.board=BOARDS[1];it.insul=t.ins!==false?YN[1]:YN[0];it.layers=t.dbl?LAYERS[1]:LAYERS[0]}
     go(V);
   },
   repick(){V.it.type='';go(V)},
@@ -896,7 +899,7 @@ document.addEventListener('input',e=>{
   if('q' in d){V.q=t.value;render();const q=$('#q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}
   else if(d.cf)V.c[d.cf]=t.value;
   else if(d.of){const o=order(V.id);if(o){o[d.of]=t.value;saveOrder(o)}}
-  else if(d.pf){V.prof[d.pf]=t.value;if(d.pf==='cat')refreshItem();if(d.pf==='name')$('#perr').innerHTML=''}
+  else if(d.pf){V.prof[d.pf]=t.value;if(d.pf==='cat')render();else if(d.pf==='layers'||d.pf==='insul')refreshItem();if(d.pf==='name')$('#perr').innerHTML=''}
   else if(d.if){V.it[d.if]=t.value;refreshItem()}
   else if(d.ifm){V.it[d.ifm]=t.value===''?'':Math.round(t.value*1000)/10;refreshItem()}
   else if(d.seg){const sg=V.it.segs;let i=+d.seg;sg[i].len=t.value;while(sg[++i]&&sg[i].link)sg[i].len=t.value;refreshItem()}
