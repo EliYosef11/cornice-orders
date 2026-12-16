@@ -145,12 +145,12 @@ footer.ft .claim{height:14px}
 .doc table th,.doc table td{border:1px solid #888;padding:5px 7px;font-size:13px;color:#000}
 .doc table th{background:#eef3f7;font-weight:700}
 .doc .rules{font-weight:700;font-size:12.5px;margin:0 0 8px}
-.doc .el{border:1.5px solid #333;margin-top:10px;break-inside:avoid;page-break-inside:avoid}
-.doc .el .eh{background:#eef3f7;border-bottom:1.5px solid #333;padding:6px 10px;display:flex;gap:14px;font-weight:800;font-size:15px;flex-wrap:wrap}
-.doc .el .eb{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px}
+.doc .el{border:1.5px solid #333;margin-top:7px;break-inside:avoid;page-break-inside:avoid}
+.doc .el .eh{background:#eef3f7;border-bottom:1.5px solid #333;padding:3px 10px;display:flex;gap:14px;font-weight:800;font-size:14px;flex-wrap:wrap}
+.doc .el .eb{display:grid;grid-template-columns:.85fr 1.15fr;gap:8px;padding:4px 8px;align-items:center;font-size:12.5px;line-height:1.45}
+.doc .el .eb table th,.doc .el .eb table td{padding:2px 6px;font-size:12px}
+.doc .el .qn{margin:5px 0 2px;padding:3px 8px;background:#eef3f7;border:1px solid #888;font-size:13.5px}
 .doc .el .eb svg{width:100%;height:auto;display:block}
-.doc .el .fl{padding:0 8px 8px}
-.doc .el .q{padding:0 8px 8px}
 .doc .foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-top:22px;font-weight:700;font-size:14px;break-inside:avoid}
 dialog{border:0;border-top:4px solid var(--cyan);padding:24px;max-width:min(420px,90vw);font-size:17.5px;color:var(--ink)}
 dialog::backdrop{background:rgba(0,30,70,.55)}
@@ -748,14 +748,13 @@ function showPrint(){
    <tr><th colspan="4" style="text-align:left">סה״כ</th><th>${o.items.reduce((a,i)=>a+(+i.qty||0),0)}</th><th></th><th>${fmt(orderLm(o))}</th><th colspan="2"></th></tr></tbody></table>
    ${o.items.map((it,i)=>{let cum=0;const G=groups(it.segs),tr=turns(it.segs);return `<div class="el">
      <div class="eh"><span>אלמנט ${i+1}: ${esc(it.name)}</span><span>${esc(catName(it))}${it.std?' · יחידה סטנדרטית':''}</span><span style="margin-inline-start:auto">פריסה ${fmt(total(it.segs))} מ״מ</span></div>
-     <div class="eb"><div>${profileSVG(it.segs,{w:380,h:300,...sk(it)})}</div>
+     <div class="eb"><div>${profileSVG(it.segs,{w:380,h:232,...sk(it)})}</div>
       <div><table><thead><tr><th>צלע</th><th>מידה (מ״מ)</th><th>זווית לקודמת</th><th>קו חיתוך מצטבר</th></tr></thead><tbody>
       ${G.map((g,j)=>{cum+=g.p;return `<tr><td><b>${g.L}</b></td><td>${g.s.arc?`רדיוס ${fmt(+g.s.len)} (קשת ${fmt(g.p)})`:fmt(+g.s.len)}</td><td>${!j||g.s.arc||it.segs[g.i-1].arc?'—':Math.abs(tr[g.i])>179.5?'קיפול כפול':fmt(180-Math.abs(tr[g.i]))+'°'}</td><td>${j<G.length-1?fmt(cum):'קצה – '+fmt(cum)}</td></tr>`}).join('')}
       </tbody></table>
-      <div style="margin-top:6px"><b>המידות בסקיצה:</b> ${esc(it.dimSide)} ${isAc(it)?'':` &nbsp;·&nbsp; <b>צד לבן לצביעה:</b> ${esc(it.white)}`}</div>
-      <div><b>לוח:</b> ${esc(it.board)}, 12.5 מ״מ${isAc(it)?` &nbsp;·&nbsp; <b>שכבות:</b> ${esc(it.layers)} &nbsp;·&nbsp; <b>בידוד מינרלי:</b> ${esc(it.insul)} &nbsp;·&nbsp; <b>רשת:</b> ${esc(it.mesh)}`:''}</div></div></div>
-     <div class="q"><table><thead><tr><th>מס׳ יח׳</th><th>אורך במ׳</th><th>סה״כ מ״א</th><th>מודבק כן/לא</th><th style="width:45%">הערות</th></tr></thead><tbody><tr><td><b>${+it.qty}</b></td><td><b>${fmt(it.unitLen/100)}</b></td><td><b>${fmt(itemLm(it))}</b></td><td><b>${esc(it.glued)}</b></td><td>${esc(it.notes)}</td></tr></tbody></table></div>
-     <div class="fl">${flatSVG(it.segs)}</div></div>`}).join('')}
+      <div class="qn"><b>${+it.qty}</b> יח׳ × <b>${fmt(it.unitLen/100)}</b> מ׳ = <b>${fmt(itemLm(it))} מ״א</b> &nbsp;·&nbsp; מודבק: <b>${esc(it.glued)}</b></div>
+      <div><b>המידות בסקיצה:</b> ${esc(it.dimSide)}${isAc(it)?'':` &nbsp;·&nbsp; <b>צד לבן לצביעה:</b> ${esc(it.white)}`} &nbsp;·&nbsp; <b>לוח:</b> ${esc(it.board)}, 12.5 מ״מ${isAc(it)?` &nbsp;·&nbsp; <b>שכבות:</b> ${esc(it.layers)} &nbsp;·&nbsp; <b>בידוד מינרלי:</b> ${esc(it.insul)} &nbsp;·&nbsp; <b>רשת:</b> ${esc(it.mesh)}`:''}</div>
+      ${it.notes?`<div><b>הערות:</b> ${esc(it.notes)}</div>`:''}</div></div></div>`}).join('')}
    <div class="foot"><span>תיתכן סטיה של עד 1 מ״מ ל-1 מטר.</span><span>יש לאשר סקיצה לביצוע, חתימה: ____________________</span></div>
   </div>`;
   $('#app').hidden=true;$('#print').hidden=false;window.scrollTo(0,0);
