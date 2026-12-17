@@ -126,7 +126,7 @@ td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .br .bt i{display:block;height:100%;background:var(--cyan)}
 .br .bv{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.br .bv small{font-weight:400;color:var(--mute)}
 .st{display:inline-block;padding:2px 10px;font-size:13.5px;font-weight:700;background:var(--soft);color:var(--ink);white-space:nowrap;border-inline-start:3px solid #9aa0ab}
-.st-sent{border-color:var(--cyan);color:var(--navy)}.st-prod{background:var(--amber-l);color:var(--amber);border-color:var(--amber)}.st-ready,.st-done{background:var(--green-l);color:var(--green);border-color:var(--green)}.st-cancel{color:#777;text-decoration:line-through}.st-late{background:var(--red-l);color:var(--red);border-color:var(--red)}
+.st-appr{border-color:var(--navy);color:var(--navy)}.st-sent{border-color:var(--cyan);color:var(--navy)}.st-prod{background:var(--amber-l);color:var(--amber);border-color:var(--amber)}.st-ready,.st-done{background:var(--green-l);color:var(--green);border-color:var(--green)}.st-cancel{color:#777;text-decoration:line-through}.st-late{background:var(--red-l);color:var(--red);border-color:var(--red)}
 td select{min-height:36px;padding:4px 8px;font-size:15px}
 footer.ft{position:sticky;bottom:0;z-index:4;background:var(--navy);color:#fff;padding:7px 20px;display:flex;align-items:center;gap:18px;font-size:13px}
 footer.ft img{height:17px}
@@ -206,13 +206,14 @@ const dirty=new Set(),pend={},got={c:false,o:false};
 const cust=id=>db.customers.find(c=>c.id===id);
 const order=id=>db.orders.find(o=>o.id===id);
 const str=v=>v==null?'':String(v);
-const ST={draft:'טיוטה',sent:'הוזמנה',prod:'בייצור',ready:'מוכנה לאספקה',done:'סופקה',cancel:'בוטלה'};
+const ST={draft:'טיוטה',appr:'אישור לקוח',sent:'הזמנה SAP',prod:'ייצור',ready:'מוכן לאספקה',done:'סופק',cancel:'בוטל'};
+const needSap=k=>k==='sent'||k==='prod'||k==='ready'||k==='done';
 const isOpen=o=>o.status!=='done'&&o.status!=='cancel';
 function normCust(d,id){d=d||{};return {id,name:str(d.name),company:str(d.company),phone:str(d.phone),email:str(d.email),address:str(d.address)}}
 function normItem(d){d=d||{};return {id:str(d.id)||uid(),type:str(d.type)||'FREE',tname:str(d.tname),tcat:str(d.tcat),name:str(d.name),
   segs:(Array.isArray(d.segs)?d.segs:[]).filter(s=>s&&(DV[s.d]||(s.a!=null&&isFinite(+s.a)))).map(s=>{const fr=d.type==='FREE'||s.a!=null;return {...(fr?{a:s.a!=null?+s.a:DA[s.d]}:{d:s.d}),len:Math.round((+s.len||0)*(d.u==='mm'?1:10)*10)/10,arc:!fr&&!!s.arc,...(s.link?{link:true}:{}),...(DV[s.e]?{e:s.e}:{}),...(s.hs<0?{hs:-1}:{})}}),std:!!d.std,u:'mm',
   unitLen:+d.unitLen||0,qty:+d.qty||0,board:str(d.board)||BOARDS[0],thick:THICK[0],glued:str(d.glued)||YN[0],white:str(d.white)||WHITE[0],dimSide:str(d.dimSide)||DIMS[0],layers:str(d.layers)||LAYERS[0],insul:str(d.insul)||YN[0],mesh:str(d.mesh)||YN[0],notes:str(d.notes)}}
-function normOrder(d,id){d=d||{};return {id,num:str(d.num),customerId:str(d.customerId),date:str(d.date),delivery:str(d.delivery),project:str(d.project),contact:str(d.contact),supplierNo:str(d.supplierNo),sap:str(d.sap),status:ST[d.status]?d.status:'draft',notes:str(d.notes),items:(Array.isArray(d.items)?d.items:[]).map(normItem)}}
+function normOrder(d,id){d=d||{};return {id,num:str(d.num),customerId:str(d.customerId),date:str(d.date),delivery:str(d.delivery),project:str(d.project),contact:str(d.contact),siteName:str(d.siteName),sitePhone:str(d.sitePhone),stAt:str(d.stAt),supplierNo:str(d.supplierNo),sap:str(d.sap),status:ST[d.status]?d.status:'draft',notes:str(d.notes),items:(Array.isArray(d.items)?d.items:[]).map(normItem)}}
 function normProf(d,id){d=d||{};return {id,cat:CATN[d.cat]?d.cat:'c',name:str(d.name),desc:str(d.desc),segs:normItem({type:'X',u:'mm',segs:d.segs}).segs,dbl:!!d.dbl,ins:d.ins!==false,del:!!d.del}}
 function loadLocal(){
   try{const s=JSON.parse(localStorage.getItem(LS));if(s&&Array.isArray(s.customers))return {customers:s.customers.map(c=>normCust(c,str(c.id))),orders:(s.orders||[]).map(o=>normOrder(o,str(o.id))),profiles:(Array.isArray(s.profiles)?s.profiles:[]).map(x=>normProf(x,str(x.id)))}}catch(e){}
@@ -548,6 +549,8 @@ function vDash(){
   const top=m=>Object.entries(m).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const row=o=>{const c=cust(o.customerId);return `<tr><td class="num"><b>${esc(o.num)}</b></td><td>${c?esc(c.name):'—'}</td><td>${esc(o.project)||'—'}</td><td class="num">${dHe(o.delivery)||'—'}${late(o)?' <span class="st st-late">באיחור</span>':''}</td><td class="num">${fmt(orderLm(o))}</td><td>${badge(o)}</td><td><button class="sm pri" data-a="oopen" data-id="${esc(o.id)}">פתיחה</button></td></tr>`};
   const tbl=(l,emp)=>l.length?`<div class="tw"><table><thead><tr><th>מס׳</th><th>לקוח</th><th>פרויקט</th><th>אספקה</th><th class="num">מ״א</th><th>סטטוס</th><th></th></tr></thead><tbody>${l.map(row).join('')}</tbody></table></div>`:`<div class="empty" style="padding:14px">${emp}</div>`;
+  const dys=o=>Math.floor((Date.parse(td)-Date.parse(o.stAt||o.date))/864e5);
+  const stale=os.filter(o=>o.status==='prod').map(o=>{const d=dys(o);return {o,d,c:d>5?o.items.filter(i=>!isAc(i)).length:0,k:d>7?o.items.filter(isAc).length:0}}).filter(x=>x.c||x.k).sort((a,b)=>b.d-a.d);
   const attn=lateL.concat(soon).sort((a,b)=>a.delivery.localeCompare(b.delivery));
   return `${HOSTED&&mode==='local'?'<div class="msg warn">הנתונים נשמרים במכשיר זה בלבד – אחסון משותף אינו זמין בתצוגה זו.</div>':''}
   <section class="hero"><img class="art" src="${HERO}" alt="תקרה עם קרניזי גבס מדורגים"><img class="claim" src="${CLAIM_W}" alt="Build on us."><div class="pan"><h1>מערכת ניהול הזמנות קרניזים</h1></div></section>
@@ -560,6 +563,7 @@ function vDash(){
    ${kpi(db.customers.length,'לקוחות',new Set(open.map(o=>o.customerId)).size+' עם הזמנה פתוחה','','data-a="home"')}
   </div>
   <div class="card"><h2>דורש טיפול – באיחור או לאספקה ב-7 הימים הקרובים</h2>${tbl(attn,'אין הזמנות באיחור או לאספקה השבוע.')}</div>
+  <div class="card"><h2>בייצור ללא עדכון – קרניזים מעל 5 ימים, כיסוי קולטן מעל 7 ימים</h2>${stale.length?`<div class="tw"><table><thead><tr><th>מס׳</th><th>לקוח</th><th>פרויקט</th><th class="num">ימים בייצור</th><th>חורג</th><th></th></tr></thead><tbody>${stale.map(({o,d,c,k})=>{const cu=cust(o.customerId);return `<tr><td class="num"><b>${esc(o.num)}</b></td><td>${cu?esc(cu.name):'—'}</td><td>${esc(o.project)||'—'}</td><td class="num"><span class="st st-late">${d} ימים</span></td><td>${[c?c+' קרניזים':'',k?k+' כיסוי קולטן':''].filter(Boolean).join(' · ')}</td><td><button class="sm pri" data-a="oopen" data-id="${esc(o.id)}">פתיחה</button></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty" style="padding:14px">אין אלמנטים שחורגים מזמן הייצור.</div>'}</div>
   <div class="two">
    <div class="card"><h2>הזמנות לפי סטטוס</h2>${bars(Object.keys(ST).map(k=>{const l=db.orders.filter(o=>o.status===k);return [ST[k],l.length,fmt(sum(l))+' מ״א',`data-a="orders" data-st="${k}"`]}),'הזמנות')}</div>
    <div class="card"><h2>מ״א שהוזמנו – 6 חודשים אחרונים</h2>${bars(months,'מ״א')}</div>
@@ -614,12 +618,12 @@ function vOrder(){
   const f=(k,l,t='text')=>`<label class="f">${l}<input data-of="${k}" type="${t}" value="${esc(o[k])}"></label>`;
   return `<div class="crumb"><a data-a="home">לקוחות</a> ‹ <a data-a="copen" data-id="${esc(c.id)}">${esc(c.name)}</a> ‹ הזמנה ${esc(o.num)}</div>
   <h1>הזמנה ${esc(o.num)}</h1><p class="lead">לקוח: ${esc(c.name)}${c.company?' – '+esc(c.company):''} · ההזמנה נשמרת אוטומטית.</p>
-  <div class="card row"><b>סטטוס ההזמנה:</b>${stSel(o)}${late(o)?'<span class="st st-late">באיחור אספקה</span>':''}${o.status!=='draft'&&o.status!=='cancel'||o.sap?`<label class="row" style="margin-inline-start:auto;gap:8px;flex-wrap:nowrap"><b>מס׳ הזמנה SAP&rlm;:</b><input data-of="sap" inputmode="numeric" value="${esc(o.sap)}" placeholder="הקלידו מספר" style="width:170px" aria-label="מספר הזמנה SAP"></label>`:''}</div>
-  <div class="card"><h2>1. פרטי ההזמנה</h2><div class="fg">${f('project','עבור (פרויקט / אתר)')}${f('contact','מאת (שם המזמין)')}${f('supplierNo','הזמנת ספק מס׳')}${f('date','תאריך הזמנה','date')}${f('delivery','תאריך אספקה מבוקש','date')}</div>
+  <div class="card row"><b>סטטוס ההזמנה:</b>${stSel(o)}${late(o)?'<span class="st st-late">באיחור אספקה</span>':''}${needSap(o.status)||o.sap?`<label class="row" style="margin-inline-start:auto;gap:8px;flex-wrap:nowrap"><b>מס׳ הזמנה SAP&rlm;:</b><input data-of="sap" inputmode="numeric" value="${esc(o.sap)}" placeholder="הקלידו מספר" style="width:170px" aria-label="מספר הזמנה SAP"></label>`:''}</div>
+  <div class="card"><h2>1. פרטי ההזמנה</h2><div class="fg">${f('project','עבור (פרויקט / אתר)')}${f('contact','שם המזמין')}${f('siteName','איש קשר באתר (לאספקה)')}${f('sitePhone','טלפון איש קשר באתר','tel')}${f('supplierNo','הזמנת ספק מס׳')}${f('date','תאריך הזמנה','date')}${f('delivery','תאריך אספקה מבוקש','date')}</div>
   <label class="f">הערות להזמנה<textarea data-of="notes" rows="2">${esc(o.notes)}</textarea></label></div>
   <div class="card"><div class="row"><h2 style="margin:0">2. אלמנטים</h2><div class="sp"></div><button class="pri big" data-a="inew">הוספת אלמנט</button></div>
   ${o.items.length?`<div class="tw"><table style="margin-top:10px"><thead><tr><th>#</th><th>חתך</th><th>אלמנט ומידות (מ״מ)</th><th class="num">פריסה</th><th class="num">מס׳ יח׳</th><th class="num">אורך במ׳</th><th class="num">מ״א</th><th></th></tr></thead><tbody>
-  ${o.items.map((it,i)=>`<tr><td class="num">${i+1}</td><td style="width:120px">${profileSVG(it.segs,{w:120,h:86,labels:false,ext:it.dimSide!==DIMS[1]})}</td>
+  ${o.items.map((it,i)=>`<tr><td class="num">${i+1}</td><td style="width:120px">${profileSVG(it.segs,{w:120,h:86,labels:false,...sk(it)})}</td>
   <td><b>${esc(it.name)}</b><br><span dir="ltr" style="font-size:15px">${dimsTxt(it)}</span><br><span style="color:var(--mute);font-size:14px">${it.std?'יחידה סטנדרטית · ':''}${esc(it.board)} · מודבק: ${esc(it.glued)}</span></td>
   <td class="num">${fmt(total(it.segs))} מ״מ</td><td class="num">${+it.qty}</td><td class="num">${fmt(it.unitLen/100)}</td><td class="num"><b>${fmt(itemLm(it))}</b></td>
   <td><div class="row" style="justify-content:flex-end"><button class="sm" data-a="iedit" data-id="${esc(it.id)}">עריכה</button><button class="sm" data-a="idup" data-id="${esc(it.id)}">שכפול</button><button class="sm danger" data-a="idel" data-id="${esc(it.id)}">הסרה</button></div></td></tr>`).join('')}
@@ -742,7 +746,7 @@ function showPrint(){
   $('#print').innerHTML=`<div class="pbar">${HOSTED?`<button class="pri big" id="pbtn" data-a="doprint" ${dl?'':'disabled'}>הורדת PDF</button>`:'<button class="pri big" data-a="doprint">הדפסה / שמירה כ-PDF</button>'}<button data-a="closeprint">חזרה להזמנה</button>${HOSTED&&!dl?'<span class="pnote">הורדת PDF אינה זמינה כרגע בתצוגה זו.</span>':''}</div>
   <div class="doc">
    <div class="dh"><div class="logo"><img src="${LOGO_B}" alt="KNAUF"></div><div class="t">הזמנת עבודה – קרניזים ומוצרי גבס מיוחדים</div><div class="no">הזמנת עבודה מס׳ ${esc(o.num)}<br><span style="font-weight:400">${dHe(o.date)}</span></div></div>
-   <div class="meta">${m('מאת',o.contact||c.name)}${m('חברה',c.company)}${m('טלפון',c.phone)}${m('עבור (פרויקט / אתר)',o.project)}${m('הזמנת ספק מס׳',o.supplierNo)}${o.sap?m('הזמנת SAP מס׳',o.sap):''}${m('תאריך אספקה מבוקש',dHe(o.delivery))}${o.notes?m('הערות',o.notes,1):''}</div>
+   <div class="meta">${m('שם המזמין',o.contact||c.name)}${m('חברה',c.company)}${m('טלפון',c.phone)}${m('עבור (פרויקט / אתר)',o.project)}${m('הזמנת ספק מס׳',o.supplierNo)}${o.sap?m('הזמנת SAP מס׳',o.sap):''}${o.siteName||o.sitePhone?m('איש קשר באתר (לאספקה)',[o.siteName,o.sitePhone].filter(Boolean).join(' · ')):''}${m('תאריך אספקה מבוקש',dHe(o.delivery))}${o.notes?m('הערות',o.notes,1):''}</div>
    <div class="rules">* לכל אלמנט מצוין אם המידות בסקיצה פנימיות או חיצוניות &nbsp;·&nbsp; * לכל אלמנט מצוין צד לבן לצביעה &nbsp;·&nbsp; פריסה עד ${MAXW} מ״מ</div>
    <table><thead><tr><th>#</th><th>אלמנט</th><th>מידות (מ״מ)</th><th>פריסה</th><th>מס׳ יח׳</th><th>אורך במ׳</th><th>סה״כ מ״א</th><th>מודבק</th><th>הערות</th></tr></thead><tbody>
    ${o.items.map((it,i)=>`<tr><td>${i+1}</td><td>${esc(it.name)}</td><td dir="ltr" style="text-align:left">${dimsTxt(it)}</td><td>${fmt(total(it.segs))}</td><td>${+it.qty}</td><td>${fmt(it.unitLen/100)}</td><td><b>${fmt(itemLm(it))}</b></td><td>${esc(it.glued)}</td><td>${esc(it.notes)}</td></tr>`).join('')}
@@ -824,13 +828,13 @@ const A={
     const id=V.id;ask(`למחוק את הלקוח${n?` ואת ${n} ההזמנות שלו`:''}? לא ניתן לשחזר.`,()=>{delCust(id);go({n:'home'})});
   },
   onew(){
-    const c=cust(V.id),o={id:uid(),num:nextNum(),status:'draft',customerId:c.id,date:today(),delivery:'',project:'',contact:c.name,notes:'',items:[]};
+    const c=cust(V.id),o={id:uid(),num:nextNum(),status:'draft',customerId:c.id,date:today(),stAt:today(),delivery:today(),project:'',sap:'',siteName:'',sitePhone:'',supplierNo:'',contact:c.name,notes:'',items:[]};
     db.orders.push(o);saveOrder(o,1);go({n:'order',id:o.id});
   },
   oopen(el){go({n:'order',id:el.dataset.id})},
   odup(el){
     const s=order(el.dataset.id);if(!s)return;const o=clone(s);
-    o.id=uid();o.num=nextNum();o.status='draft';o.date=today();o.delivery='';o.items.forEach(i=>i.id=uid());
+    o.id=uid();o.num=nextNum();o.status='draft';o.date=today();o.stAt=today();o.delivery=today();o.sap='';o.items.forEach(i=>i.id=uid());
     db.orders.push(o);saveOrder(o,1);go({n:'order',id:o.id});
   },
   odel(el){const id=el.dataset.id,o=order(id);if(!o)return;ask(`למחוק את הזמנה ${o.num}? לא ניתן לשחזר.`,()=>{const here=V.n==='order'&&V.id===id;delOrder(id);here?go({n:'orders',st:'all',fq:''}):render()})},
@@ -894,6 +898,7 @@ document.addEventListener('pointermove',e=>{
   if(!e.target.closest||!e.target.closest('#draw')||!V.it||!V.it.start)return;
   const p=drawPt(e);drawCanvas(p.len>0?p:null);
 });
+document.addEventListener('click',e=>{const t=e.target;if(t.matches&&t.matches('input[type=date]')&&t.showPicker)try{t.showPicker()}catch(x){}});
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
   if('q' in d){V.q=t.value;render();const q=$('#q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}
@@ -906,7 +911,9 @@ document.addEventListener('input',e=>{
   else if(d.segd){const sg=V.it.segs,dl=DA[t.value]-sAng(sg[0]);sg.forEach(x=>x.a=nrm(sAng(x)+dl));refreshItem()}
   else if(d.sega){const sg=V.it.segs,i=+d.sega,th=Math.max(0,Math.min(180,+t.value||0)),old=turns(sg)[i];setTurn(sg,i,(old<0?-1:1)*(180-th));refreshItem()}
   else if('snap' in d)V.snap=+t.value;
-  else if(d.ost){const o=order(d.ost);if(o){o.status=t.value;saveOrder(o,1);render()}}
+  else if(d.ost){const o=order(d.ost);if(o){
+    if(needSap(t.value)&&!str(o.sap).trim()){const v=prompt('כדי לעבור לשלב „'+ST[t.value]+'״ יש להקליד מספר הזמנה SAP:','');if(!v||!v.trim()){toast('הסטטוס לא שונה – חסר מספר הזמנה SAP');render();return}o.sap=v.trim()}
+    o.status=t.value;o.stAt=today();saveOrder(o,1);render()}}
   else if('fq' in d){V.fq=t.value;render();const q=$('#fq');q.focus();q.setSelectionRange(q.value.length,q.value.length)}
 });
 init();
