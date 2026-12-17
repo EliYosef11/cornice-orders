@@ -496,7 +496,10 @@ function profileSVG(segs,o={}){
 function flatSVG(segs){
   /* the board laid flat after cutting and before gluing, seen from its edge:
      a V the size of the fold on the side the board folds towards, kerf slots where it is bent round */
-  const W=560,x0=14,bw=W-28,tot=total(segs),sc=bw/Math.max(MAXW,tot),yT=38,TH=28,yB=yT+TH,tr=turns(segs);
+  const W=560,x0=14,bw=W-28,tot=total(segs),sc=bw/Math.max(MAXW,tot),yT=38,tr=turns(segs),PAP=2.5;
+  const px0=segs.map(s=>(+pane(s)||0)*sc);
+  /* every cut reaches the paper of the far face: thin the strip until the widest V fits its panes */
+  const TH=Math.max(9,Math.min(28,...segs.map((s,i)=>!i||s.arc||!tr[i]||segs[i-1].arc?28:.46*Math.min(px0[i-1],px0[i])/Math.tan(rad(Math.min(Math.abs(tr[i]),150)/2))+PAP))),yB=yT+TH;
   const last={},row=(k,x,w,n)=>{for(let r=0;r<n;r++){const q=k+r;if(last[q]==null||x-last[q]>=w){last[q]=x;return r}}last[k]=x;return 0};
   const ly=(up,x,w)=>{const r=row(up?'t':'b',x,w,2);return up?yT-5-r*12:yB+13+r*12};
   const maj=tr.filter(x=>Math.abs(x)<180).reduce((a,b)=>a+b,0)>=0?1:-1;
@@ -505,13 +508,13 @@ function flatSVG(segs){
   segs.forEach((s,i)=>{
     const t=tr[i],up=(t>=0?1:-1)===maj;
     if(s.arc){
-      const n=Math.max(3,Math.round(px[i]/9)),d=TH*.62,st=px[i]/n;
+      const n=Math.max(3,Math.round(px[i]/9)),d=TH-PAP,st=px[i]/n;
       for(let k=0;k<n;k++){const x=X[i]+st*(k+.5);kerf+=`<rect x="${(x-1.1).toFixed(1)}" y="${up?yT:yB-d}" width="2.2" height="${d}" fill="#fff" stroke="#23262f" stroke-width=".7"/>`}
       marks+=`<text x="${((X[i]+X[i+1])/2).toFixed(1)}" y="${ly(up,(X[i]+X[i+1])/2,58)}" text-anchor="middle" font-size="11" fill="#c62828">חירוץ R${fmt(+s.len)}</text>`;
       return;
     }
     if(!i||!t||segs[i-1].arc)return;
-    const th=Math.min(Math.abs(t),150),tn=Math.tan(rad(th/2)),lim=.46*Math.min(px[i-1],px[i]),d=Math.max(3,Math.min(TH-2.5,lim/tn)),hw=Math.min(d*tn,lim),x=X[i];
+    const th=Math.min(Math.abs(t),150),tn=Math.tan(rad(th/2)),lim=.46*Math.min(px[i-1],px[i]),d=TH-PAP,hw=Math.min(d*tn,lim),x=X[i];
     (up?top:bot).push([x-hw,up?yT:yB],[x,up?yT+d:yB-d],[x+hw,up?yT:yB]);
     marks+=`<text x="${x.toFixed(1)}" y="${ly(up,x,36)}" text-anchor="middle" font-size="11" font-weight="700" fill="#c62828">V ${fmt(Math.abs(t))}°</text>`;
   });
@@ -520,7 +523,9 @@ function flatSVG(segs){
   let out=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} 136" style="direction:ltr" role="img" aria-label="פריסת הלוח אחרי החיתוך ולפני ההדבקה">
   <defs><pattern id="hx" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#b9c4ce" stroke-width="2"/></pattern></defs>
   <rect x="${x0}" y="${yT}" width="${fmt(MAXW*sc)}" height="${TH}" fill="url(#hx)" stroke="#8795a3"/>
-  <path d="M${P(top)}L${P(bot.reverse())}Z" fill="${tot>MAXW?'#f6caca':'#d9effb'}" stroke="#23262f" stroke-width="1.5" stroke-linejoin="round"/>${kerf}${marks}`;
+  <path d="M${P(top)}L${P(bot.reverse())}Z" fill="${tot>MAXW?'#f6caca':'#d9effb'}" stroke="#23262f" stroke-width="1.5" stroke-linejoin="round"/>
+  <clipPath id="flc${++CLIPN}"><path d="M${P(top)}L${P(bot)}Z"/></clipPath><g clip-path="url(#flc${CLIPN})" stroke="#b08a52" stroke-width="${PAP}"><line x1="${x0}" y1="${yT+PAP/2}" x2="${X[segs.length]}" y2="${yT+PAP/2}"/><line x1="${x0}" y1="${yB-PAP/2}" x2="${X[segs.length]}" y2="${yB-PAP/2}"/></g>
+  <path d="M${P(top)}L${P(bot)}Z" fill="none" stroke="#23262f" stroke-width="1.2" stroke-linejoin="round"/>${kerf}${marks}`;
   groups(segs).reduce((c,g)=>{const xa=x0+c*sc,xb=x0+(c+g.p)*sc;
     out+=`<text x="${fmt((xa+xb)/2)}" y="${yB+40+row('d',(xa+xb)/2,g.p*sc>24?56:34,3)*12}" text-anchor="middle" font-size="12" fill="#23262f">${g.p*sc>24?g.L+' · ':''}${fmt(g.p)}</text>`;return c+g.p},0);
   out+=`<text x="${x0}" y="132" font-size="11" fill="#555">0</text><text x="${fmt(x0+MAXW*sc)}" y="132" text-anchor="end" font-size="11" fill="#555">${MAXW} mm</text></svg>`;
@@ -734,7 +739,7 @@ function vItem(){
    </div>
    <div>
     <div class="card" style="position:sticky;top:10px"><h2>תצוגה מקדימה</h2><div class="pv" id="pv"></div>
-      <div id="flw"><h2 style="margin-top:14px">פריסה על לוח ${MAXW} מ״מ</h2><div class="pv" id="fl"></div><p style="margin:4px 0 0;color:var(--mute);font-size:13px">הלוח פרוש אחרי החיתוך ולפני ההדבקה, במבט מהצד. החתך בצד שאליו הלוח מתקפל.</p></div>
+      <div id="flw"><h2 style="margin-top:14px">פריסה על לוח ${MAXW} מ״מ</h2><div class="pv" id="fl"></div><p style="margin:4px 0 0;color:var(--mute);font-size:13px">הלוח פרוש אחרי החיתוך ולפני ההדבקה, במבט מהצד. החתך בצד שאליו הלוח מתקפל, בעומק עד הקרטון (הפס החום).</p></div>
       <div class="row" style="margin:8px 0 4px"><b id="tt"></b></div><div class="bar" id="bar"><i></i></div>
       <div id="msgs"></div>
       <div class="total" id="lm" style="margin:10px 0" ${pf?'hidden':''}></div>
