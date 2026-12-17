@@ -121,7 +121,7 @@ td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .pieW{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.pieW svg{width:230px;height:230px;flex:none}.pieW path{stroke:#fff;stroke-width:2;stroke-linejoin:round}.pieW path:hover{opacity:.82}
 .lg{flex:0 1 420px;min-width:240px;display:grid;gap:7px}.lg div{display:grid;grid-template-columns:14px 1fr auto 46px;gap:10px;align-items:center;font-size:15px}.lg i{width:14px;height:14px;border-radius:3px}.lg b{font-weight:700}.lg small{color:var(--mute);font-size:14px;text-align:end}
 .flt{display:flex;gap:4px 18px;flex-wrap:wrap;align-items:center;margin:4px 0 14px}.flt label{display:flex;align-items:center;gap:6px}.flt em{font-style:normal;color:var(--mute);font-size:14px}.flt select{min-height:38px;padding:4px 10px;font-size:15px;width:auto}
-.clist tbody tr{cursor:pointer}.clist tbody tr:hover{background:var(--soft)}
+.clist tbody tr,tr.clk{cursor:pointer}.clist tbody tr:hover,tr.clk:hover{background:var(--soft)}
 .bars{display:grid;gap:9px}
 .br{display:grid;grid-template-columns:minmax(90px,34%) 1fr auto;gap:10px;align-items:center;font-size:15px}
 .br[data-a]{cursor:pointer}.br:hover .bt i{background:var(--navy)}
@@ -578,8 +578,8 @@ function vDash(){
   const byC={},byP={};
   os.forEach(o=>{const c=cust(o.customerId),n=c?(c.company||c.name):'—';byC[n]=(byC[n]||0)+orderLm(o);o.items.forEach(it=>{const k=catName(it);byP[k]=(byP[k]||0)+itemLm(it)});if(!o.items.length&&orderLm(o)){const k=IMPC[o.impCat||'u']+' (מיובא)';byP[k]=(byP[k]||0)+orderLm(o)}});
   const top=m=>Object.entries(m).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,6);
-  const row=o=>{const c=cust(o.customerId);return `<tr><td class="num"><b>${esc(o.num)}</b>${impB(o)}</td><td>${c?esc(c.company||c.name):'—'}</td><td>${esc(o.project)||'—'}</td><td class="num">${dHe(o.delivery)||'—'}${late(o)?' <span class="st st-late">באיחור</span>':''}</td><td class="num">${fmt(orderLm(o))}</td><td>${badge(o)}</td><td><button class="sm pri" data-a="oopen" data-id="${esc(o.id)}">פתיחה</button></td></tr>`};
-  const tbl=(l,emp)=>l.length?`<div class="tw"><table><thead><tr><th>מס׳</th><th>לקוח</th><th>פרויקט</th><th>אספקה</th><th class="num">מ״א</th><th>סטטוס</th><th></th></tr></thead><tbody>${l.map(row).join('')}</tbody></table></div>`:`<div class="empty" style="padding:14px">${emp}</div>`;
+  const row=o=>{const c=cust(o.customerId);return `<tr class="clk" data-a="oopen" data-id="${esc(o.id)}"><td class="num"><b>${esc(o.num)}</b>${impB(o)}</td><td>${c?esc(c.company||c.name):'—'}</td><td>${esc(o.project)||'—'}</td><td class="num">${dHe(o.delivery)||'—'}${late(o)?' <span class="st st-late">באיחור</span>':''}</td><td class="num">${fmt(orderLm(o))}</td><td>${badge(o)}</td></tr>`};
+  const tbl=(l,emp)=>l.length?`<div class="tw"><table><thead><tr><th>מס׳</th><th>לקוח</th><th>פרויקט</th><th>אספקה</th><th class="num">מ״א</th><th>סטטוס</th></tr></thead><tbody>${l.map(row).join('')}</tbody></table></div>`:`<div class="empty" style="padding:14px">${emp}</div>`;
   const dys=o=>Math.floor((Date.parse(td)-Date.parse(o.stAt||o.date))/864e5);
   const stale=os.filter(o=>o.status==='prod').map(o=>{const d=dys(o);return {o,d,c:d>5?o.items.filter(i=>!isAc(i)).length:0,k:d>7?o.items.filter(isAc).length:0,u:o.imp&&!o.items.length&&d>(o.impCat==='k'?7:5)}}).filter(x=>x.c||x.k||x.u).sort((a,b)=>b.d-a.d);
   const attn=lateL.concat(soon).sort((a,b)=>a.delivery.localeCompare(b.delivery));
@@ -594,7 +594,7 @@ function vDash(){
    ${kpi(db.customers.length,'לקוחות',new Set(open.map(o=>o.customerId)).size+' עם הזמנה פתוחה','','data-a="home"')}
   </div>
   <div class="card"><h2>דורש טיפול – באיחור או לאספקה ב-7 הימים הקרובים</h2>${tbl(attn,'אין הזמנות באיחור או לאספקה השבוע.')}</div>
-  <div class="card"><h2>בייצור ללא עדכון – קרניזים מעל 5 ימים, כיסוי קולטן מעל 7 ימים</h2>${stale.length?`<div class="tw"><table><thead><tr><th>מס׳</th><th>לקוח</th><th>פרויקט</th><th class="num">ימים בייצור</th><th>חורג</th><th></th></tr></thead><tbody>${stale.map(({o,d,c,k,u})=>{const cu=cust(o.customerId);return `<tr><td class="num"><b>${esc(o.num)}</b>${impB(o)}</td><td>${cu?esc(cu.company||cu.name):'—'}</td><td>${esc(o.project)||'—'}</td><td class="num"><span class="st st-late">${d} ימים</span></td><td>${[c?c+' קרניזים':'',k?k+' כיסוי קולטן':'',u?IMPC[o.impCat||'u']+' (מיובא)':''].filter(Boolean).join(' · ')}</td><td><button class="sm pri" data-a="oopen" data-id="${esc(o.id)}">פתיחה</button></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty" style="padding:14px">אין אלמנטים שחורגים מזמן הייצור.</div>'}</div>
+  <div class="card"><h2>בייצור ללא עדכון – קרניזים מעל 5 ימים, כיסוי קולטן מעל 7 ימים</h2>${stale.length?`<div class="tw"><table><thead><tr><th>מס׳</th><th>לקוח</th><th>פרויקט</th><th class="num">ימים בייצור</th><th>חורג</th></tr></thead><tbody>${stale.map(({o,d,c,k,u})=>{const cu=cust(o.customerId);return `<tr class="clk" data-a="oopen" data-id="${esc(o.id)}"><td class="num"><b>${esc(o.num)}</b>${impB(o)}</td><td>${cu?esc(cu.company||cu.name):'—'}</td><td>${esc(o.project)||'—'}</td><td class="num"><span class="st st-late">${d} ימים</span></td><td>${[c?c+' קרניזים':'',k?k+' כיסוי קולטן':'',u?IMPC[o.impCat||'u']+' (מיובא)':''].filter(Boolean).join(' · ')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty" style="padding:14px">אין אלמנטים שחורגים מזמן הייצור.</div>'}</div>
   ${split()}
   <div class="two">
    <div class="card"><h2>הזמנות לפי סטטוס</h2>${bars(Object.keys(ST).map(k=>{const l=db.orders.filter(o=>o.status===k);return [ST[k],l.length,fmt(sum(l))+' מ״א',`data-a="orders" data-st="${k}"`]}),'הזמנות')}</div>
@@ -611,8 +611,8 @@ function vOrders(){
   return `<h1>הזמנות</h1><p class="lead">סינון לפי סטטוס, חיפוש, ושינוי סטטוס ישירות מהטבלה.</p>
   <div class="row" style="margin-bottom:10px">${chip('all','הכול')}${chip('open','פתוחות')}${chip('late','באיחור')}${Object.keys(ST).map(k=>chip(k,ST[k])).join('')}</div>
   <div class="row" style="margin-bottom:14px"><input id="fq" data-fq placeholder="חיפוש לפי מספר, מס׳ SAP, לקוח או פרויקט…" value="${esc(V.fq||'')}" style="flex:1;min-width:200px" aria-label="חיפוש הזמנה"></div>
-  <div class="card">${l.length?`<div class="tw"><table><thead><tr><th>מס׳</th><th>SAP</th><th>תאריך</th><th>לקוח</th><th>פרויקט</th><th>אספקה</th><th class="num">אלמנטים</th><th class="num">מ״א</th><th>סטטוס</th><th></th></tr></thead><tbody>
-  ${l.map(o=>{const c=cust(o.customerId);return `<tr><td class="num"><b>${esc(o.num)}</b>${impB(o)}</td><td class="num">${esc(o.sap)||'—'}</td><td class="num">${dHe(o.date)}</td><td>${c?esc(c.company||c.name):'—'}</td><td>${esc(o.project)||'—'}</td><td class="num">${dHe(o.delivery)||'—'}${late(o)?' <span class="st st-late">באיחור</span>':''}</td><td class="num">${o.items.length}</td><td class="num">${fmt(orderLm(o))}</td><td>${stSel(o)}</td><td><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="sm pri" data-a="oopen" data-id="${esc(o.id)}">פתיחה</button><button class="sm danger" data-a="odel" data-id="${esc(o.id)}" aria-label="מחיקת הזמנה ${esc(o.num)}">מחיקה</button></div></td></tr>`}).join('')}
+  <div class="card">${l.length?`<div class="tw"><table><thead><tr><th>מס׳</th><th>SAP</th><th>תאריך</th><th>לקוח</th><th>פרויקט</th><th>אספקה</th><th class="num">אלמנטים</th><th class="num">מ״א</th><th>סטטוס</th></tr></thead><tbody>
+  ${l.map(o=>{const c=cust(o.customerId);return `<tr class="clk" data-a="oopen" data-id="${esc(o.id)}"><td class="num"><b>${esc(o.num)}</b>${impB(o)}</td><td class="num">${esc(o.sap)||'—'}</td><td class="num">${dHe(o.date)}</td><td>${c?esc(c.company||c.name):'—'}</td><td>${esc(o.project)||'—'}</td><td class="num">${dHe(o.delivery)||'—'}${late(o)?' <span class="st st-late">באיחור</span>':''}</td><td class="num">${o.items.length}</td><td class="num">${fmt(orderLm(o))}</td><td>${stSel(o)}</td></tr>`}).join('')}
   </tbody></table></div><div class="total" style="margin-top:12px">${l.length} הזמנות · ${fmt(l.reduce((a,o)=>a+orderLm(o),0))} מ״א</div>`:'<div class="empty">אין הזמנות שמתאימות לסינון.</div>'}</div>`;
 }
 function vHome(){
@@ -621,8 +621,8 @@ function vHome(){
   return `<h1>${V.pick?'הזמנה חדשה – בחירת לקוח':'לקוחות'}</h1><p class="lead">${V.pick?'לחצו על הלקוח המזמין וההזמנה תיפתח מיד. לקוח שעוד לא קיים – הוסיפו ב"לקוח חדש".':'בחרו לקוח כדי לצפות בהזמנות שלו או לפתוח הזמנה חדשה.'}</p>
   <div class="row" style="margin-bottom:16px"><input id="q" data-q placeholder="חיפוש לקוח…" value="${esc(V.q||'')}" style="flex:1;min-width:200px" aria-label="חיפוש לקוח">
   <button class="pri big" data-a="cnew">לקוח חדש</button></div>
-  ${list.length?`<div class="card"><div class="tw"><table class="clist"><thead><tr><th>חברה</th><th>איש קשר</th><th>טלפון</th><th class="num">הזמנות</th><th class="num">פתוחות</th><th class="num">מ״א</th><th></th></tr></thead><tbody>${list.map(c=>{const os=db.orders.filter(o=>o.customerId===c.id);
-    return `<tr data-a="copen" data-id="${esc(c.id)}"><td><b>${esc(c.company||c.name)}</b></td><td>${c.company&&c.name?esc(c.name):'—'}</td><td class="num" dir="ltr">${esc(c.phone)||'—'}</td><td class="num">${os.length}</td><td class="num">${os.filter(isOpen).length}</td><td class="num">${fmt(os.filter(o=>o.status!=='cancel').reduce((a,o)=>a+orderLm(o),0))}</td><td><button class="sm pri">${V.pick?'בחירה':'פתיחה'}</button></td></tr>`}).join('')}</tbody></table></div><div class="total" style="margin-top:12px;font-size:16px">${list.length} לקוחות</div></div>`:''}
+  ${list.length?`<div class="card"><div class="tw"><table class="clist"><thead><tr><th>חברה</th><th>איש קשר</th><th>טלפון</th><th class="num">הזמנות</th><th class="num">פתוחות</th><th class="num">מ״א</th></tr></thead><tbody>${list.map(c=>{const os=db.orders.filter(o=>o.customerId===c.id);
+    return `<tr data-a="copen" data-id="${esc(c.id)}"><td><b>${esc(c.company||c.name)}</b></td><td>${c.company&&c.name?esc(c.name):'—'}</td><td class="num" dir="ltr">${esc(c.phone)||'—'}</td><td class="num">${os.length}</td><td class="num">${os.filter(isOpen).length}</td><td class="num">${fmt(os.filter(o=>o.status!=='cancel').reduce((a,o)=>a+orderLm(o),0))}</td></tr>`}).join('')}</tbody></table></div><div class="total" style="margin-top:12px;font-size:16px">${list.length} לקוחות</div></div>`:''}
   ${list.length?'':`<div class="empty card">${q?'לא נמצאו לקוחות.':'עדיין אין לקוחות. לחצו על „לקוח חדש״ כדי להתחיל.'}</div>`}`;
 }
 function vCustForm(){
@@ -641,8 +641,8 @@ function vCust(){
   <div class="sp"></div><button data-a="cedit">עריכת פרטים</button><button class="danger" data-a="cdel">מחיקת לקוח</button></div></div>
   <h2>הזמנות</h2>
   <div class="card">${os.length?`<div class="tw"><table><thead><tr><th>מס׳ הזמנה</th><th>תאריך</th><th>פרויקט / אתר</th><th class="num">אלמנטים</th><th class="num">סה״כ מ״א</th><th>סטטוס</th><th></th></tr></thead><tbody>
-  ${os.map(o=>`<tr><td class="num"><b>${esc(o.num)}</b>${impB(o)}</td><td class="num">${dHe(o.date)}</td><td>${esc(o.project)||'—'}</td><td class="num">${o.items.length}</td><td class="num">${fmt(orderLm(o))}</td><td>${badge(o)}</td>
-  <td><div class="row" style="justify-content:flex-end"><button class="sm pri" data-a="oopen" data-id="${esc(o.id)}">פתיחה</button><button class="sm" data-a="odup" data-id="${esc(o.id)}">הזמנה חוזרת</button><button class="sm danger" data-a="odel" data-id="${esc(o.id)}">מחיקה</button></div></td></tr>`).join('')}
+  ${os.map(o=>`<tr class="clk" data-a="oopen" data-id="${esc(o.id)}"><td class="num"><b>${esc(o.num)}</b>${impB(o)}</td><td class="num">${dHe(o.date)}</td><td>${esc(o.project)||'—'}</td><td class="num">${o.items.length}</td><td class="num">${fmt(orderLm(o))}</td><td>${badge(o)}</td>
+  <td><div class="row" style="justify-content:flex-end"><button class="sm" data-a="odup" data-id="${esc(o.id)}">הזמנה חוזרת</button></div></td></tr>`).join('')}
   </tbody></table></div>`:'<div class="empty">עדיין אין הזמנות ללקוח זה. לחצו על „הזמנה חדשה״ כדי להתחיל.</div>'}</div>`;
 }
 function vOrder(){
@@ -927,7 +927,7 @@ document.addEventListener('click',e=>{
     }
     resegs();return;
   }
-  const el=e.target.closest('[data-a]');if(el&&A[el.dataset.a])A[el.dataset.a](el);
+  const el=e.target.closest('[data-a]');if(el&&el.tagName==='TR'&&e.target.closest('select,input,button,a'))return;if(el&&A[el.dataset.a])A[el.dataset.a](el);
 });
 document.addEventListener('pointermove',e=>{
   if(!e.target.closest||!e.target.closest('#draw')||!V.it||!V.it.start)return;
