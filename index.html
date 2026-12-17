@@ -206,7 +206,7 @@ const dirty=new Set(),pend={},got={c:false,o:false};
 const cust=id=>db.customers.find(c=>c.id===id);
 const order=id=>db.orders.find(o=>o.id===id);
 const str=v=>v==null?'':String(v);
-const ST={draft:'טיוטה',appr:'אישור לקוח',sent:'הזמנה SAP',prod:'ייצור',ready:'מוכן לאספקה',done:'סופק',cancel:'בוטל'};
+const ST={draft:'טיוטה',appr:'אישור לקוח',sent:'הזמנה',prod:'ייצור',ready:'מוכן לאספקה',done:'סופק',cancel:'בוטל'};
 const needSap=k=>k==='sent'||k==='prod'||k==='ready'||k==='done';
 const isOpen=o=>o.status!=='done'&&o.status!=='cancel';
 function normCust(d,id){d=d||{};return {id,name:str(d.name),company:str(d.company),phone:str(d.phone),email:str(d.email),address:str(d.address)}}
