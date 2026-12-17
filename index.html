@@ -497,13 +497,16 @@ function flatSVG(segs){
   /* the board laid flat after cutting and before gluing, seen from its edge:
      a V the size of the fold on the side the board folds towards, kerf slots where it is bent round */
   const W=560,x0=14,bw=W-28,tot=total(segs),sc=bw/Math.max(MAXW,tot),yT=38,tr=turns(segs),PAP=2.5;
-  const px0=segs.map(s=>(+pane(s)||0)*sc);
-  /* every cut reaches the paper of the far face: thin the strip until the widest V fits its panes */
-  const TH=Math.max(9,Math.min(28,...segs.map((s,i)=>!i||s.arc||!tr[i]||segs[i-1].arc?28:.46*Math.min(px0[i-1],px0[i])/Math.tan(rad(Math.min(Math.abs(tr[i]),150)/2))+PAP))),yB=yT+TH;
+  /* constant board thickness, every cut down to the far paper at its true angle:
+     a pane too short for its cuts is drawn wider than scale (its length is still printed) */
+  const TH=24,yB=yT+TH,hwOf=i=>i>0&&i<segs.length&&!segs[i].arc&&tr[i]&&!segs[i-1].arc?(TH-PAP)*Math.tan(rad(Math.min(Math.abs(tr[i]),150)/2)):0;
+  let px=segs.map((s,i)=>Math.max((+pane(s)||0)*sc,(hwOf(i)+hwOf(i+1))/.92+(s.arc?0:3)));
+  const sum=px.reduce((a,b)=>a+b,0),fit=sum>bw?bw/sum:1;px=px.map(w=>w*fit);
+  const rest=Math.max(0,Math.min((MAXW-tot)*sc,bw-sum*fit));
+  let c=0;const X=[x0];px.forEach(w=>X.push(x0+(c+=w)));
+  const maj=tr.filter(x=>Math.abs(x)<180).reduce((a,b)=>a+b,0)>=0?1:-1;
   const last={},row=(k,x,w,n)=>{for(let r=0;r<n;r++){const q=k+r;if(last[q]==null||x-last[q]>=w){last[q]=x;return r}}last[k]=x;return 0};
   const ly=(up,x,w)=>{const r=row(up?'t':'b',x,w,2);return up?yT-5-r*12:yB+13+r*12};
-  const maj=tr.filter(x=>Math.abs(x)<180).reduce((a,b)=>a+b,0)>=0?1:-1;
-  const px=segs.map(s=>(+pane(s)||0)*sc);let c=0;const X=[x0];px.forEach(w=>X.push(x0+(c+=w)));
   const top=[[x0,yT]],bot=[[x0,yB]];let marks='',kerf='';
   segs.forEach((s,i)=>{
     const t=tr[i],up=(t>=0?1:-1)===maj;
@@ -514,21 +517,21 @@ function flatSVG(segs){
       return;
     }
     if(!i||!t||segs[i-1].arc)return;
-    const th=Math.min(Math.abs(t),150),tn=Math.tan(rad(th/2)),lim=.46*Math.min(px[i-1],px[i]),d=TH-PAP,hw=Math.min(d*tn,lim),x=X[i];
+    const th=Math.min(Math.abs(t),150),tn=Math.tan(rad(th/2)),lim=1e9,d=TH-PAP,hw=Math.min(d*tn,lim)*fit,x=X[i];
     (up?top:bot).push([x-hw,up?yT:yB],[x,up?yT+d:yB-d],[x+hw,up?yT:yB]);
     marks+=`<text x="${x.toFixed(1)}" y="${ly(up,x,36)}" text-anchor="middle" font-size="11" font-weight="700" fill="#c62828">V ${fmt(Math.abs(t))}°</text>`;
   });
   top.push([X[segs.length],yT]);bot.push([X[segs.length],yB]);
   const P=l=>l.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L');
-  let out=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} 136" style="direction:ltr" role="img" aria-label="פריסת הלוח אחרי החיתוך ולפני ההדבקה">
+  let out=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} 124" style="direction:ltr" role="img" aria-label="פריסת הלוח אחרי החיתוך ולפני ההדבקה">
   <defs><pattern id="hx" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#b9c4ce" stroke-width="2"/></pattern></defs>
-  <rect x="${x0}" y="${yT}" width="${fmt(MAXW*sc)}" height="${TH}" fill="url(#hx)" stroke="#8795a3"/>
+  ${rest>1?`<rect x="${X[segs.length].toFixed(1)}" y="${yT}" width="${rest.toFixed(1)}" height="${TH}" fill="url(#hx)" stroke="#8795a3"/>${rest>90?`<text x="${(X[segs.length]+rest/2).toFixed(1)}" y="${yT+TH/2+4}" text-anchor="middle" font-size="12" fill="#555" style="paint-order:stroke" stroke="#fff" stroke-width="4">נותרו ${fmt(MAXW-tot)} מ״מ</text>`:''}`:''}
   <path d="M${P(top)}L${P(bot.reverse())}Z" fill="${tot>MAXW?'#f6caca':'#d9effb'}" stroke="#23262f" stroke-width="1.5" stroke-linejoin="round"/>
   <clipPath id="flc${++CLIPN}"><path d="M${P(top)}L${P(bot)}Z"/></clipPath><g clip-path="url(#flc${CLIPN})" stroke="#b08a52" stroke-width="${PAP}"><line x1="${x0}" y1="${yT+PAP/2}" x2="${X[segs.length]}" y2="${yT+PAP/2}"/><line x1="${x0}" y1="${yB-PAP/2}" x2="${X[segs.length]}" y2="${yB-PAP/2}"/></g>
   <path d="M${P(top)}L${P(bot)}Z" fill="none" stroke="#23262f" stroke-width="1.2" stroke-linejoin="round"/>${kerf}${marks}`;
-  groups(segs).reduce((c,g)=>{const xa=x0+c*sc,xb=x0+(c+g.p)*sc;
-    out+=`<text x="${fmt((xa+xb)/2)}" y="${yB+40+row('d',(xa+xb)/2,g.p*sc>24?56:34,3)*12}" text-anchor="middle" font-size="12" fill="#23262f">${g.p*sc>24?g.L+' · ':''}${fmt(g.p)}</text>`;return c+g.p},0);
-  out+=`<text x="${x0}" y="132" font-size="11" fill="#555">0</text><text x="${fmt(x0+MAXW*sc)}" y="132" text-anchor="end" font-size="11" fill="#555">${MAXW} mm</text></svg>`;
+  const G=groups(segs);G.forEach((g,j)=>{const xa=X[g.i],xb=X[j+1<G.length?G[j+1].i:segs.length],w=xb-xa;
+    out+=`<text x="${fmt((xa+xb)/2)}" y="${yB+40+row('d',(xa+xb)/2,w>24?56:34,3)*12}" text-anchor="middle" font-size="12" fill="#23262f">${w>24?g.L+' · ':''}${fmt(g.p)}</text>`});
+  out+='</svg>';
   return out;
 }
 const BFILL={[BOARDS[1]]:'#bfe3ba',[BOARDS[2]]:'#f4cdd6'};
