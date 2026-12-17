@@ -585,12 +585,12 @@ function vOrders(){
 }
 function vHome(){
   const q=(V.q||'').trim();
-  const list=db.customers.filter(c=>!q||(c.name+' '+c.company+' '+c.phone).includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'he'));
+  const list=db.customers.filter(c=>!q||(c.name+' '+c.company+' '+c.phone).includes(q)).sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name,'he'));
   return `<h1>${V.pick?'הזמנה חדשה – בחירת לקוח':'לקוחות'}</h1><p class="lead">${V.pick?'לחצו על הלקוח המזמין וההזמנה תיפתח מיד. לקוח שעוד לא קיים – הוסיפו ב"לקוח חדש".':'בחרו לקוח כדי לצפות בהזמנות שלו או לפתוח הזמנה חדשה.'}</p>
   <div class="row" style="margin-bottom:16px"><input id="q" data-q placeholder="חיפוש לקוח…" value="${esc(V.q||'')}" style="flex:1;min-width:200px" aria-label="חיפוש לקוח">
   <button class="pri big" data-a="cnew">לקוח חדש</button></div>
   <div class="grid">${list.map(c=>{const n=db.orders.filter(o=>o.customerId===c.id).length;
-    return `<button class="tile cust" data-a="copen" data-id="${esc(c.id)}"><div class="n">${esc(c.name)}</div><span>${esc(c.company)||'&nbsp;'}</span><br><span>${esc(c.phone)||'&nbsp;'}</span><br><span class="tag">${n} הזמנות</span></button>`}).join('')}</div>
+    return `<button class="tile cust" data-a="copen" data-id="${esc(c.id)}"><div class="n">${esc(c.company||c.name)}</div><span>${c.company?esc(c.name):'&nbsp;'}</span><br><span>${esc(c.phone)||'&nbsp;'}</span><br><span class="tag">${n} הזמנות</span></button>`}).join('')}</div>
   ${list.length?'':`<div class="empty card">${q?'לא נמצאו לקוחות.':'עדיין אין לקוחות. לחצו על „לקוח חדש״ כדי להתחיל.'}</div>`}`;
 }
 function vCustForm(){
@@ -605,7 +605,7 @@ function vCustForm(){
 function vCust(){
   const c=cust(V.id),os=db.orders.filter(o=>o.customerId===c.id).sort((a,b)=>b.num.localeCompare(a.num));
   return `<div class="crumb"><a data-a="home">לקוחות</a> ‹ ${esc(c.name)}</div>
-  <div class="card"><div class="row"><div><h1>${esc(c.name)}</h1><div style="color:var(--mute)">${[c.company,c.phone,c.email,c.address].filter(Boolean).map(esc).join(' · ')||'אין פרטים נוספים'}</div></div>
+  <div class="card"><div class="row"><div><h1>${esc(c.company||c.name)}</h1><div style="color:var(--mute)">${[c.company?c.name:'',c.phone,c.email,c.address].filter(Boolean).map(esc).join(' · ')||'אין פרטים נוספים'}</div></div>
   <div class="sp"></div><button data-a="cedit">עריכת פרטים</button><button class="danger" data-a="cdel">מחיקת לקוח</button></div></div>
   <h2>הזמנות</h2>
   <div class="card">${os.length?`<div class="tw"><table><thead><tr><th>מס׳ הזמנה</th><th>תאריך</th><th>פרויקט / אתר</th><th class="num">אלמנטים</th><th class="num">סה״כ מ״א</th><th>סטטוס</th><th></th></tr></thead><tbody>
@@ -617,7 +617,7 @@ function vOrder(){
   const o=order(V.id),c=cust(o.customerId);
   const f=(k,l,t='text')=>`<label class="f">${l}<input data-of="${k}" type="${t}" value="${esc(o[k])}"></label>`;
   return `<div class="crumb"><a data-a="home">לקוחות</a> ‹ <a data-a="copen" data-id="${esc(c.id)}">${esc(c.name)}</a> ‹ הזמנה ${esc(o.num)}</div>
-  <h1>הזמנה ${esc(o.num)}</h1><p class="lead">לקוח: ${esc(c.name)}${c.company?' – '+esc(c.company):''} · ההזמנה נשמרת אוטומטית.</p>
+  <h1>הזמנה ${esc(o.num)}</h1><p class="lead">לקוח: ${esc(c.company||c.name)}${c.company?' – '+esc(c.name):''} · ההזמנה נשמרת אוטומטית.</p>
   <div class="card row"><b>סטטוס ההזמנה:</b>${stSel(o)}${late(o)?'<span class="st st-late">באיחור אספקה</span>':''}${needSap(o.status)||o.sap?`<label class="row" style="margin-inline-start:auto;gap:8px;flex-wrap:nowrap"><b>מס׳ הזמנה SAP&rlm;:</b><input data-of="sap" inputmode="numeric" value="${esc(o.sap)}" placeholder="הקלידו מספר" style="width:170px" aria-label="מספר הזמנה SAP"></label>`:''}</div>
   <div class="card"><h2>1. פרטי ההזמנה</h2><div class="fg">${f('project','עבור (פרויקט / אתר)')}${f('contact','שם המזמין')}${f('siteName','איש קשר באתר (לאספקה)')}${f('sitePhone','טלפון איש קשר באתר','tel')}${f('supplierNo','הזמנת ספק מס׳')}${f('date','תאריך הזמנה','date')}${f('delivery','תאריך אספקה מבוקש','date')}</div>
   <label class="f">הערות להזמנה<textarea data-of="notes" rows="2">${esc(o.notes)}</textarea></label></div>
